@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { hasSelectedIndicator, type IndicatorSelection } from "@/lib/indicator-score-v32";
 import type { Period, Scenario, View } from "@/lib/procurement-v32";
@@ -543,8 +543,8 @@ function DrillModal({ title, rows, note, onClose }: Drill & { onClose: () => voi
             </thead>
             <tbody>
               {rows.slice(page * size, page * size + size).map((c) => (
-                <>
-                  <tr key={c.adam}>
+                <Fragment key={c.adam}>
+                  <tr>
                     <td className="whitespace-nowrap tabular-nums">{c.adam}</td>
                     <td className="min-w-56">{c.title || "—"}</td>
                     <td className="whitespace-nowrap">
@@ -564,7 +564,7 @@ function DrillModal({ title, rows, note, onClose }: Drill & { onClose: () => voi
                       </td>
                     </tr>
                   )}
-                </>
+                </Fragment>
               ))}
             </tbody>
           </table>

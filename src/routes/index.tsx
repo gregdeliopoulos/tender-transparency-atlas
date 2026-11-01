@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, redirect } from "@tanstack/react-router";
 import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { IndicatorScoreCard } from "@/components/indicator-score-card";
@@ -17,6 +17,10 @@ const DESC =
   "Διερεύνηση βιβλιογραφικά τεκμηριωμένων ενδείξεων σε ανοικτά δεδομένα δημοσίων συμβάσεων";
 
 export const Route = createFileRoute("/")({
+  // Test remix only: root goes to the v3.2 preview so the original page never queries production.
+  beforeLoad: () => {
+    throw redirect({ to: "/v32-preview" });
+  },
   head: () => ({
     meta: [
       { title: TITLE },
