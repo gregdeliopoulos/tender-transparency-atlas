@@ -10,3 +10,4 @@
 <!-- LOVABLE:END -->
 
 - Compute experimental indicator scores in the pure `src/lib/indicator-score.ts` module from complete Analysis results and a submitted selection snapshot; this keeps methodology testable without new queries or inconsistent live filters.
+- A remixed project starts from an empty migration set and its own empty database: never copy migration files or journal entries from the source project, and keep `drizzle.config.ts` free of credentials because the migration tooling supplies the connection at apply time.
