@@ -71,7 +71,10 @@ function rawByAdam(rows: Row[]) {
   return m;
 }
 
-export function toV32Contract(r: Row, raw: Row | null, view: View, eff?: { effective_bids: number | null; effective_bid_source: string; effective_single_bid: string }): V32Contract {
+export interface V32Effective { effective_bids: number | null; effective_bid_source: string; effective_single_bid: string }
+
+/** `r` must be the ORIGINAL overlay record (raw analysis_date intact); effective fields come only from `eff`. */
+export function toV32Contract(r: Row, raw: Row | null, view: View, eff?: V32Effective): V32Contract {
   return {
     adam: r.adam_contract,
     title: raw?.title || r.title || "",
@@ -103,6 +106,14 @@ export function toV32Contract(r: Row, raw: Row | null, view: View, eff?: { effec
   };
 }
 
+/** Strict reference parse: null/"" → null (explicit empty); non-finite or non-numeric → undefined (always a mismatch). */
+export function refNumber(v: unknown): number | null | undefined {
+  if (v === null || v === "") return null;
+  if (typeof v === "number") return Number.isFinite(v) ? v : undefined;
+  if (typeof v === "string" && /^\s*-?\d+(\.\d+)?([eE][-+]?\d+)?\s*$/.test(v)) return Number(v);
+  return undefined;
+}
+
 const REF_FIELDS = [
   "n", "i1_num", "i1_den", "i1_uncomputable", "i1_out_of_scope", "i2_num", "i2_den", "i2_unknown",
   "i3_num", "i3_den", "contractor_missing", "i1_coverage_den", "pending_manual_n", "proxy_n",
@@ -117,7 +128,13 @@ export function buildV32Result(data: V32Dataset, metrics: MetricRow[], snap: V32
   const a = x.analysis;
   const score = computeIndicatorScore(a, snap.selection);
   const raws = rawByAdam(data.contracts);
-  const contracts = x.contracts.map((r) => toV32Contract(r, raws.get(r.adam_contract) ?? null, snap.view, r));
+  const overlay = rawByAdam(data.records);
+  const contracts = x.contracts.map((e) => {
+    const orig = overlay.get(e.adam_contract);
+    if (!orig) throw new Error("Λείπει η αρχική εγγραφή overlay");
+    const eff: V32Effective = { effective_bids: e.effective_bids, effective_bid_source: e.effective_bid_source, effective_single_bid: e.effective_single_bid };
+    return toV32Contract(orig, raws.get(e.adam_contract) ?? null, snap.view, eff);
+  });
   const ids = new Set(contracts.map((c) => c.adam));
   const start = PERIOD_START[snap.period];
   const inWindow = (r: Row) => r.municipality === snap.municipality && r.v3_date >= start && r.v3_date <= PERIOD_END;
@@ -200,15 +217,19 @@ export function buildV32Result(data: V32Dataset, metrics: MetricRow[], snap: V32
       i2_unknown: a.nonCompetitive.unknown, i3_num: x.i3_num, i3_den: x.i3_den, contractor_missing: x.contractor_missing,
       i1_coverage_den: x.i1_coverage_den, pending_manual_n: x.pending_manual_n, proxy_n: x.proxy_n,
     };
-    for (const f of REF_FIELDS) if (Number(ref[f]) !== actual[f]) mismatches.push(f);
-    if (String(ref.top_contractor_keys ?? "") !== x.top_contractor_keys) mismatches.push("top_contractor_keys");
+    // The metrics API has no top_contractor_keys column; it is not compared.
+    for (const f of REF_FIELDS) {
+      const v = refNumber(ref[f]);
+      if (v === undefined || v === null || v !== actual[f]) mismatches.push(f);
+    }
     const code = selectionCode(snap.selection);
-    const rb = ref[`B_${code}`];
-    const expB = rb === null || rb === undefined || rb === "" ? null : Number(rb);
-    const okB = expB === null ? score.value === null : score.value !== null && Math.abs(expB - score.value) <= 1e-9;
+    const expB = refNumber(ref[`B_${code}`]);
+    const okB = expB === undefined ? false : expB === null ? score.value === null : score.value !== null && Math.abs(expB - score.value) <= 1e-9;
     if (!okB) mismatches.push(`B_${code}`);
-    if (Math.abs(Number(ref.included_value_sum_NOT_spend) - amounts.contractValue) > 0.005) mismatches.push("included_value_sum_NOT_spend");
-    if (Number(ref.missing_values) !== amounts.contractValueMissing) mismatches.push("missing_values");
+    const refValue = refNumber(ref["included_value_sum_not_spend"]);
+    if (refValue === undefined || refValue === null || !(Math.abs(refValue - amounts.contractValue) <= 0.005)) mismatches.push("included_value_sum_not_spend");
+    const refMissing = refNumber(ref["missing_values"]);
+    if (refMissing === undefined || refMissing === null || refMissing !== amounts.contractValueMissing) mismatches.push("missing_values");
   }
 
   return {

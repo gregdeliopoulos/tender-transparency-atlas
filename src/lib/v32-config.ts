@@ -3,7 +3,7 @@
 export const V32_SUPABASE_URL = "https://cbyqsdzzfbvwhvtakomq.supabase.co";
 
 export function getV32PublishableKey(): string | null {
-  const key = (import.meta.env.VITE_V32_SUPABASE_PUBLISHABLE_KEY as string | undefined)?.trim();
+  const key = (import.meta.env["VITE_V32_SUPABASE_PUBLISHABLE_KEY"] as string | undefined)?.trim();
   // Only accept the opaque publishable format; anything else (JWT / secret) is refused.
   return key && key.startsWith("sb_publishable_") ? key : null;
 }
@@ -40,5 +40,7 @@ export const V32_REQUIRED_COLUMNS = {
     "v32_proxy_kind", "v32_category", "v32_reason", "v32_source", "v32_evidence_tier", "v32_evidence_pages",
     "v32_review_status", "v32_historical_cancellation", "v32_corrected_cancellation", "analysis_value_without_vat",
   ],
-  metrics: ["municipality", "months", "scenario", "view", "n", "i1_num", "i1_den", "i2_num", "i2_den", "i3_num", "i3_den", "B_123"],
+  metrics: ["municipality", "months", "scenario", "view", "n", "i1_num", "i1_den", "i2_num", "i2_den", "i3_num", "i3_den",
+    "i1_uncomputable", "i1_out_of_scope", "i2_unknown", "contractor_missing", "i1_coverage_den", "pending_manual_n", "proxy_n",
+    "B_1", "B_2", "B_3", "B_12", "B_13", "B_23", "B_123", "included_value_sum_not_spend", "missing_values"],
 } as const;

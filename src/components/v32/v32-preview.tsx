@@ -45,7 +45,7 @@ const isoDate = (s: string) => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : s || "—";
 };
 
-type Drill = { title: string; rows: V32Contract[]; note?: string };
+type Drill = { title: string; rows: V32Contract[]; note?: string | undefined };
 
 export function V32Preview({ source }: { source: V32Source | null }) {
   const [metrics, setMetrics] = useState<MetricRow[] | null>(null);
@@ -378,7 +378,7 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
               {r.exclusions.map(({ c, inSelection, included }) => (
                 <tr key={c.adam}>
                   <td className="whitespace-nowrap tabular-nums">{c.adam}</td>
-                  <td className="text-xs">{c.record.municipality}<br />{isoDate(c.displayDate)}</td>
+                  <td className="text-xs">{c.record["municipality"]}<br />{isoDate(c.displayDate)}</td>
                   <td className="text-xs">{c.reason}</td>
                   <td className="text-xs text-muted-foreground">{c.source}<br />{c.evidence}</td>
                   <td className="text-xs">{inSelection ? (included ? "Ναι· περιλαμβάνεται (Αρχικό v3)" : "Ναι· εξαιρείται") : "Όχι"}</td>
