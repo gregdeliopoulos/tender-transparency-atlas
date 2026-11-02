@@ -1,5 +1,14 @@
 // Pure offline/staging adapter. It never fetches or writes to a database.
-export type Row = Record<string, string>;
+// Typing only (no behaviour change): named columns of the text-only v3.2 views,
+// so strict index-signature checks accept property access. Callers validate presence.
+type V32Column =
+  | 'adam_contract' | 'municipality' | 'title' | 'procedure_name' | 'cpv_codes' | 'cpv_descriptions'
+  | 'bids_submitted' | 'contractor_key' | 'contractor_vat' | 'contractor_name' | 'allocatable_value_without_vat'
+  | 'v3_date' | 'analysis_date' | 'v3_kind' | 'v3_root' | 'v3_initial_value' | 'procedure_competition_class'
+  | 'v32_decision' | 'v32_proxy_bids' | 'v32_proxy_source' | 'v32_proxy_kind' | 'v32_category' | 'v32_reason'
+  | 'v32_source' | 'v32_evidence_tier' | 'v32_evidence_pages' | 'v32_review_status'
+  | 'v32_historical_cancellation' | 'v32_corrected_cancellation' | 'analysis_value_without_vat';
+export type Row = { [K in V32Column]: string } & { v32_source_section?: string } & Record<string, string>;
 export type Scenario = 'original_v3' | 'corrected_no_proxy' | 'corrected_eligible_proxy';
 export type View = 'historical_2026_03_31' | 'corrected_review_2026_10_23';
 export type Period = 3 | 6 | 12;

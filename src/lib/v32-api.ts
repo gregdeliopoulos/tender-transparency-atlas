@@ -58,7 +58,7 @@ export async function fetchAllPages(
 
 function toTextRows(view: string, rows: Record<string, unknown>[], cols: readonly string[]): Row[] {
   return rows.map((r, i) => {
-    const o: Row = {};
+    const o: Record<string, string> = {};
     for (const [k, v] of Object.entries(r)) {
       if (v === null || v === undefined) o[k] = "";
       else if (typeof v === "string") o[k] = v;
@@ -66,7 +66,7 @@ function toTextRows(view: string, rows: Record<string, unknown>[], cols: readonl
       else throw new V32DataError(`${view}: μη κειμενική τιμή στο πεδίο ${k} (γραμμή ${i})`);
     }
     for (const c of cols) if (!(c in o)) throw new V32DataError(`${view}: λείπει η στήλη ${c}`);
-    return o;
+    return o as Row; // required columns verified above
   });
 }
 
