@@ -252,5 +252,5 @@ export function buildV32Result(data: V32Dataset, metrics: MetricRow[], snap: V32
 export type V32Result = ReturnType<typeof buildV32Result>;
 
 export function municipalitiesFromMetrics(metrics: MetricRow[]) {
-  return [...new Set(metrics.map((m) => String(m.municipality)))].sort((a, b) => a.localeCompare(b, "el"));
+  return [...new Set(metrics.map((m) => String(m["municipality"])))].sort((a, b) => a.localeCompare(b, "el"));
 }
