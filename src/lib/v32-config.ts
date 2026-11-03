@@ -3,7 +3,8 @@
 export const V32_SUPABASE_URL = "https://cbyqsdzzfbvwhvtakomq.supabase.co";
 
 export function getV32PublishableKey(): string | null {
-  const key = (import.meta.env["VITE_V32_SUPABASE_PUBLISHABLE_KEY"] as string | undefined)?.trim();
+  // Intentionally public client configuration for the external TEST project (not a secret).
+  const key: string = "sb_publishable_c0G6JrlX-dLBYc1OQyCYrw_eUbgZPwp".trim();
   // Only accept the opaque publishable format; anything else (JWT / secret) is refused.
   return key && key.startsWith("sb_publishable_") ? key : null;
 }
