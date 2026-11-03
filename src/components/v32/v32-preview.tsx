@@ -62,11 +62,19 @@ export function V32Preview({ source }: { source: V32Source | null }) {
   const ctrl = useRef<AbortController | null>(null);
 
   useEffect(() => {
+    ++seq.current;
+    ctrl.current?.abort();
+    setMetrics(null);
+    setResult(null);
+    setDrill(null);
+    setError(null);
+    setLoading(false);
     if (!source) return;
     const ac = new AbortController();
     source
       .loadMetrics(ac.signal)
       .then((m) => {
+        if (ac.signal.aborted) return;
         setMetrics(m);
         const list = municipalitiesFromMetrics(m);
         if (!list.includes(DEFAULT_MUNI) && list[0]) setMuni(list[0]);
@@ -74,7 +82,11 @@ export function V32Preview({ source }: { source: V32Source | null }) {
       .catch((e) => {
         if (!ac.signal.aborted) setError(`Αποτυχία ανάκτησης δεικτών αναφοράς: ${e?.message ?? e}`);
       });
-    return () => ac.abort();
+    return () => {
+      ac.abort();
+      ++seq.current;
+      ctrl.current?.abort();
+    };
   }, [source]);
 
   useEffect(() => () => ctrl.current?.abort(), []);
@@ -105,11 +117,11 @@ export function V32Preview({ source }: { source: V32Source | null }) {
     setError(null);
     try {
       const [m, data] = await Promise.all([source.loadMetrics(ac.signal), source.loadDataset(ac.signal)]);
-      if (id !== seq.current) return; // stale reply
+      if (ac.signal.aborted || id !== seq.current) return; // stale reply
       const r = buildV32Result(data, m, snap);
       setResult(r);
     } catch (e: unknown) {
-      if (id !== seq.current) return;
+      if (ac.signal.aborted || id !== seq.current) return;
       setResult(null);
       setError(`Σφάλμα ανάκτησης ή επικύρωσης δεδομένων: ${(e as Error)?.message ?? e}`);
     } finally {

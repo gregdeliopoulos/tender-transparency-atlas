@@ -189,26 +189,25 @@ describe("v3.2 screen with simulated API responses", () => {
     expect(screen.getByRole("button", { name: "Εκτέλεση" })).toBeDisabled();
   });
 
-  it("ignores a stale async reply that resolves after a newer request", async () => {
-    const { src, pending } = controllableSource();
-    render(<V32Preview source={src} />);
+  it("ignores a stale reply after the data source changes", async () => {
+    const old = controllableSource();
+    const next = controllableSource();
+    const { rerender } = render(<V32Preview source={old.src} />);
     await screen.findByRole("option", { name: THESS });
     fireEvent.change(screen.getByLabelText("Σενάριο"), { target: { value: "corrected_eligible_proxy" } });
-    fireEvent.click(screen.getByRole("button", { name: "12 μήνες" }));
     fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
-    await waitFor(() => expect(pending).toHaveLength(1));
-    // the button is disabled while loading; trigger a second request via the same handler after enabling
-    // by simulating the user re-submitting with a different period once the first is still pending
+    await waitFor(() => expect(old.pending).toHaveLength(1));
+    expect(screen.getByRole("button", { name: /Εκτέλεση/ })).toBeDisabled();
+    rerender(<V32Preview source={next.src} />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Εκτέλεση" })).toBeEnabled());
     fireEvent.click(screen.getByRole("button", { name: "3 μήνες" }));
-    const btn = screen.getByRole("button", { name: /Εκτέλεση/ });
-    btn.removeAttribute("disabled");
-    fireEvent.click(btn);
-    await waitFor(() => expect(pending).toHaveLength(2));
-    await act(async () => pending[1]!.resolve(data)); // newer (3 months) first
+    fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
+    await waitFor(() => expect(next.pending).toHaveLength(1));
+    await act(async () => next.pending[0]!.resolve(data));
     expect(await screen.findByTestId("i1")).toHaveTextContent("1/6");
-    await act(async () => pending[0]!.resolve(data)); // stale (12 months) later
+    await act(async () => old.pending[0]!.resolve(data));
     expect(screen.getByTestId("i1")).toHaveTextContent("1/6");
-    expect(screen.getByTestId("i1")).not.toHaveTextContent("28/82");
+    expect(screen.getByTestId("snapshot")).toHaveTextContent("3 μήνες");
   }, 60_000);
 
   it("paginates the contractor table", async () => {
