@@ -4,6 +4,7 @@ import { hasSelectedIndicator, type IndicatorSelection } from "@/lib/indicator-s
 import type { Period, Scenario, View } from "@/lib/procurement-v32";
 import type { MetricRow, V32Source } from "@/lib/v32-api";
 import { V32_FINGERPRINT } from "@/lib/v32-config";
+import { BASIS_LABEL, groupRelatedActs } from "@/lib/v32-related";
 import {
   buildV32Result,
   municipalitiesFromMetrics,
@@ -18,8 +19,8 @@ const DEFAULT_MUNI = "Δήμος Θεσσαλονίκης";
 
 export const SCENARIO_LABEL: Record<Scenario, string> = {
   original_v3: "Αρχικό v3 (χωρίς διορθώσεις)",
-  corrected_no_proxy: "Διορθωμένο, χωρίς proxy",
-  corrected_eligible_proxy: "Διορθωμένο, με επιλέξιμα API proxy",
+  corrected_no_proxy: "Διορθωμένο, μόνο με τις υποβληθείσες προσφορές",
+  corrected_eligible_proxy: "Διορθωμένο, με εναλλακτικές τιμές προσφορών όπου επιτρέπεται",
 };
 export const VIEW_LABEL: Record<View, string> = {
   historical_2026_03_31: "Ιστορική όψη 31/03/2026",
@@ -33,7 +34,7 @@ const PERIOD_LABEL: Record<Period, string> = {
 const IND_LABEL = [
   ["single", "Ι1 · Μία μόνο προσφορά"],
   ["noncomp", "Ι2 · Μη ανταγωνιστική διαδικασία"],
-  ["repeat", "Ι3 · Επαναλαμβανόμενες αναθέσεις"],
+  ["repeat", "Ι3 · Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο"],
 ] as const;
 
 const fmt = (v: number, d = 2) => v.toLocaleString("el-GR", { maximumFractionDigits: d });
@@ -301,20 +302,21 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
             <p className="mt-3 font-serif text-3xl">
               {a.singleBid.num}/{a.singleBid.den} <span className="text-lg text-muted-foreground">({pct(a.singleBid.num, a.singleBid.den)})</span>
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Ανταγωνιστικές με ακέραιο αριθμό προσφορών ≥1. Κάλυψη: {r.coverage.i1.num}/{r.coverage.i1.den} ανταγωνιστικές.
+            <p className="mt-2 text-sm">
+              Σε {a.singleBid.num} από τις {a.singleBid.den} ανταγωνιστικές διαδικασίες με γνωστό αριθμό προσφορών υποβλήθηκε μόνο μία προσφορά.
             </p>
             <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-              <li>Μη υπολογίσιμες ανταγωνιστικές: {a.singleBid.notComputable}</li>
-              <li>Μη ανταγωνιστικές (εκτός πεδίου): {a.singleBid.outOfScope}</li>
-              <li>Άγνωστη διαδικασία: {a.nonCompetitive.unknown}</li>
-              {r.raw.proxy_n > 0 && <li>Με υπό όρους API proxy: {r.raw.proxy_n}</li>}
+              <li>Γνωστός αριθμός προσφορών σε {r.coverage.i1.num} από {r.coverage.i1.den} ανταγωνιστικές διαδικασίες</li>
+              <li>Ανταγωνιστικές χωρίς αξιοποιήσιμο αριθμό προσφορών: {a.singleBid.notComputable}</li>
+              <li>Μη ανταγωνιστικές (δεν εξετάζονται εδώ): {a.singleBid.outOfScope}</li>
+              <li>Άγνωστο είδος διαδικασίας: {a.nonCompetitive.unknown}</li>
+              {r.raw.proxy_n > 0 && <li>Με εναλλακτική τιμή προσφορών (υπό όρους): {r.raw.proxy_n}</li>}
             </ul>
             <div className="mt-3 flex flex-col items-start gap-1">
               {drillBtn("Μία προσφορά", r.groups.i1Num)}
               {drillBtn("Παρονομαστής Ι1", r.groups.i1Den)}
               {drillBtn("Μη υπολογίσιμες", r.groups.i1NonComputable)}
-              {drillBtn("Με proxy", r.groups.proxies, "Οι proxies είναι υπό όρους εκτιμήσεις από το API (μονοτμηματικές), όχι άμεση παρατήρηση· τα raw πεδία προσφορών διατηρούνται.")}
+              {drillBtn("Με εναλλακτική τιμή προσφορών", r.groups.proxies, "Η εναλλακτική τιμή προέρχεται από άλλη πηγή του ΚΗΜΔΗΣ και ισχύει υπό όρους· οι αρχικά υποβληθείσες προσφορές εμφανίζονται χωριστά.")}
             </div>
           </div>
         )}
@@ -324,8 +326,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
             <p className="mt-3 font-serif text-3xl">
               {a.nonCompetitive.num}/{a.nonCompetitive.den} <span className="text-lg text-muted-foreground">({pct(a.nonCompetitive.num, a.nonCompetitive.den)})</span>
             </p>
+            <p className="mt-2 text-sm">
+              {a.nonCompetitive.num} από τις {a.nonCompetitive.den} συμβάσεις με γνωστό είδος διαδικασίας ανατέθηκαν χωρίς ανοιχτό ανταγωνισμό.
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Κάλυψη: {r.coverage.i2.num}/{r.coverage.i2.den} με γνωστό είδος διαδικασίας. Άγνωστη διαδικασία (εκτός παρονομαστή): {a.nonCompetitive.unknown}.
+              Γνωστό είδος διαδικασίας σε {r.coverage.i2.num} από {r.coverage.i2.den}· άγνωστο σε {a.nonCompetitive.unknown} (δεν μετρώνται).
             </p>
             <div className="mt-3 flex flex-col items-start gap-1">
               {drillBtn("Μη ανταγωνιστικές", r.groups.i2Num)}
@@ -335,13 +340,15 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
         )}
         {s.selection.repeat && (
           <div className="panel" data-testid="i3">
-            <h3 className="section-title">Ι3 · Επαναλαμβανόμενες</h3>
+            <h3 className="section-title">Ι3 · Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο</h3>
             <p className="mt-3 font-serif text-3xl">
               {r.raw.i3_num}/{r.raw.i3_den} <span className="text-lg text-muted-foreground">({pct(r.raw.i3_num, r.raw.i3_den)})</span>
             </p>
+            <p className="mt-2 text-sm">
+              Ο συχνότερος ανάδοχος{r.contractors[0] ? ` (${r.contractors[0].names[0] ?? "χωρίς όνομα"})` : ""} έλαβε {r.raw.i3_num} από τις {r.raw.i3_den} συμβάσεις της περιόδου.
+            </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Μέγιστο πλήθος διακριτών ΑΔΑΜ ανά ανάδοχο επί του πλήρους αρχικού πληθυσμού. Κάλυψη: {r.coverage.i3.num}/{r.coverage.i3.den}.
-              Συχνότερος/οι: {r.raw.top_contractor_keys || "—"}
+              Γνωστός ανάδοχος σε {r.coverage.i3.num} από {r.coverage.i3.den} συμβάσεις.
             </p>
           </div>
         )}
@@ -352,7 +359,7 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
         <dl className="mt-3 grid gap-4 sm:grid-cols-3 text-sm">
           <Stat label="Αρχική συμβατική αξία" value={eur(r.amounts.contractValue)} sub={`Κάλυψη ${r.amounts.contractValueKnown}/${a.totalContracts}· άγνωστες: ${r.amounts.contractValueMissing}`} />
           <Stat label="Κατανεμητέα αξία αναδόχων" value={eur(r.amounts.allocatable)} sub={`Κάλυψη ${r.amounts.allocatableKnownRows}/${r.amounts.contractorRows} γραμμές αναδόχων· κενή = άγνωστη`} />
-          <Stat label="Μεταγενέστερες / συνδεδεμένες πράξεις" value={eur(r.amounts.followUp)} sub={`${r.amounts.followUpCount} πράξεις εκτός αρχικού πληθυσμού`} />
+          <Stat label="Σχετικές μεταγενέστερες πράξεις" value={`${r.amounts.followUpCount} πράξεις`} sub="Οι αξίες τους δεν προστίθενται ως επιπλέον δαπάνη" />
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">
           Τα αθροίσματα δεν αποτελούν πραγματική δαπάνη και η διαφορά τους δεν ερμηνεύεται ως αύξηση.
@@ -366,9 +373,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
         <div className="mt-3 flex flex-col items-start gap-1">
           {drillBtn("Όλες οι συμβάσεις του πληθυσμού", r.groups.all)}
           {drillBtn("Εκκρεμείς χειροκίνητες επισκοπήσεις", r.groups.pending, "Διατηρούνται υπό επιφύλαξη: ακυρώσεις και πολυτμηματικές με εκκρεμή απόφαση.")}
-          {drillBtn("Συνδεδεμένες/μεταγενέστερες πράξεις (raw)", r.linkedActs, "Πράξεις που δεν μετρώνται ως αρχικές αναθέσεις· εμφανίζονται για πλήρη πρόσβαση στα raw δεδομένα.")}
+          {drillBtn("Μεταγενέστερες πράξεις της περιόδου", r.linkedActs, "Πράξεις που δεν μετρώνται ως αρχικές αναθέσεις.")}
         </div>
       </section>
+
+      <RelatedActs r={r} onDrill={onDrill} />
 
       <section className="panel" aria-label="Προτεινόμενες εξαιρέσεις">
         <h2 className="section-title">Προτεινόμενες εξαιρέσεις ({r.exclusions.length})</h2>
@@ -411,20 +420,17 @@ function ScoreCard({ r }: { r: V32Result }) {
       <h2 id="v32-score" className="section-title">Συγκεντρωτικός βαθμός Β (πειραματικός)</h2>
       {sc.value === null ? (
         <div className="mt-3 text-sm" data-testid="score-null">
-          <p>Μη υπολογίσιμος (null, όχι μηδέν)</p>
+          <p>Δεν μπορεί να υπολογιστεί (δεν σημαίνει μηδέν)</p>
           {sc.missing.map((m) => (
             <p key={m} className="mt-1 text-muted-foreground">{m}</p>
           ))}
         </div>
       ) : (
-        <p className="mt-3 font-serif text-4xl" data-testid="aggregate-score" title={String(sc.value)}>
+        <p className="mt-3 font-serif text-4xl" data-testid="aggregate-score" data-exact={String(sc.value)}>
           {fmt(sc.value, 2)}
           <span className="text-xl text-muted-foreground"> /100</span>
         </p>
       )}
-      <p className="mt-1 text-xs text-muted-foreground tabular-nums" data-testid="score-exact">
-        Ακριβής τιμή: {sc.value === null ? "null" : String(sc.value)}
-      </p>
       <dl className="mt-3 space-y-1 text-sm">
         {sc.indicators.map((i) => (
           <div key={i.key} className="flex flex-wrap justify-between gap-x-4">
@@ -436,7 +442,7 @@ function ScoreCard({ r }: { r: V32Result }) {
         ))}
       </dl>
       <p className="mt-3 text-xs text-muted-foreground">
-        Ίσα βάρη μεταξύ των επιλεγμένων δεικτών· αν λείπει έστω ένας, ο Β είναι null. Δεν αποτελεί πιθανότητα διαφθοράς.
+        Ίσα βάρη μεταξύ των επιλεγμένων δεικτών· αν λείπει έστω ένας, ο βαθμός δεν υπολογίζεται. Δεν αποτελεί πιθανότητα διαφθοράς.
       </p>
     </section>
   );
@@ -452,7 +458,7 @@ function ContractorTable({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => 
       <h2 className="section-title">Όλοι οι ανάδοχοι ({r.contractors.length})</h2>
       <p className="mt-1 text-xs text-muted-foreground">
         Διακριτά ΑΔΑΜ ανά κλειδί αναδόχου στον ίδιο αρχικό πληθυσμό. Τα μερίδια μπορεί να αθροίζουν πάνω από 100% λόγω
-        πολλαπλών αναδόχων ανά σύμβαση. Οι επαναλαμβανόμενες raw γραμμές διατηρούνται.
+        πολλαπλών αναδόχων ανά σύμβαση.
         {r.blankKeyRows > 0 && ` Γραμμές χωρίς κλειδί: ${r.blankKeyRows}.`}
       </p>
       <div className="mt-3 overflow-x-auto">
@@ -461,22 +467,20 @@ function ContractorTable({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => 
             <tr>
               <th>Ανάδοχος</th>
               <th>ΑΦΜ</th>
-              <th className="text-right">Διακριτά ΑΔΑΜ</th>
+              <th className="text-right">Συμβάσεις</th>
               <th className="text-right">% επί N</th>
-              <th className="text-right">Raw γραμμές</th>
-              <th className="text-right">Κατανεμητέα αξία</th>
+                            <th className="text-right">Κατανεμητέα αξία</th>
               <th />
             </tr>
           </thead>
           <tbody>
             {r.contractors.slice(page * size, page * size + size).map((c) => (
               <tr key={c.key}>
-                <td>{c.names.join(" / ") || c.key}</td>
+                <td>{c.names[0] || "Χωρίς όνομα"}</td>
                 <td className="tabular-nums">{c.vats.join(", ") || "—"}</td>
                 <td className="text-right tabular-nums">{c.count}</td>
                 <td className="text-right tabular-nums">{pct(c.count, r.analysis.totalContracts)}</td>
-                <td className="text-right tabular-nums">{c.rawRows}</td>
-                <td className="text-right tabular-nums">{eur(c.allocatable)}</td>
+                                <td className="text-right tabular-nums">{eur(c.allocatable)}</td>
                 <td>
                   <button
                     className="link-btn"
@@ -513,13 +517,13 @@ function Pager({ page, pages, setPage, total, label }: { page: number; pages: nu
 function BidCell({ c }: { c: V32Contract }) {
   return (
     <div className="text-xs">
-      <div>Raw: {c.rawBids || "κενό"}</div>
-      <div>
-        Αποτελεσματικές: {c.effectiveBids ?? "—"}
-        {c.bidSource === "conditional_api_proxy" && (
-          <span className="ml-1 rounded border border-primary/40 bg-accent px-1">API proxy · υπό όρους</span>
-        )}
-      </div>
+      <div>Υποβληθείσες: {c.rawBids || "άγνωστο"}</div>
+      {c.bidSource === "conditional_api_proxy" && (
+        <div>
+          Εναλλακτική τιμή: {c.effectiveBids ?? "—"}
+          <span className="ml-1 rounded border border-primary/40 bg-accent px-1">υπό όρους</span>
+        </div>
+      )}
     </div>
   );
 }
@@ -561,7 +565,6 @@ function DrillModal({ title, rows, note, onClose }: Drill & { onClose: () => voi
                     <td className="min-w-56">{c.title || "—"}</td>
                     <td className="whitespace-nowrap">
                       {isoDate(c.displayDate)}
-                      <div className="text-xs text-muted-foreground">raw: {c.rawAnalysisDate || "—"}</div>
                     </td>
                     <td className="text-xs">{c.procedureName || "—"}<div className="text-muted-foreground">{c.competitionClass || "άγνωστη"}</div></td>
                     <td><BidCell c={c} /></td>
@@ -587,29 +590,91 @@ function DrillModal({ title, rows, note, onClose }: Drill & { onClose: () => voi
   );
 }
 
+const DECISION: Record<string, string> = {
+  exclude_proposed: "Προτείνεται εξαίρεση",
+  retain_candidate: "Διατηρείται ως αρχική σύμβαση",
+  pending_retain: "Διατηρείται προσωρινά, εκκρεμεί απόφαση",
+};
+const CATEGORY: Record<string, string> = {
+  calloff: "Εκτελεστική σύμβαση",
+  extension: "Παράταση",
+  candidate_original: "Πιθανή αρχική σύμβαση",
+  multilot_pending: "Πολυτμηματική, υπό επισκόπηση",
+  cancelled_pending: "Πιθανή ακύρωση, υπό επισκόπηση",
+};
+const KIND: Record<string, string> = {
+  original_metadata: "Αρχική σύμβαση",
+  followup_linked: "Μεταγενέστερη πράξη με τεκμηριωμένη σύνδεση",
+  followup_title: "Πιθανή μεταγενέστερη πράξη (υπό επισκόπηση)",
+  unresolved: "Είδος άγνωστο",
+};
+
 function Details({ c }: { c: V32Contract }) {
   return (
     <div className="space-y-2 p-2" data-testid="contract-details">
       {c.bidSource === "conditional_api_proxy" && (
         <p>
-          <strong>Proxy προσφορών (υπό όρους):</strong> {c.proxyBids} · Πηγή: {c.proxySource} · Είδος: {c.proxyKind}. Δεν είναι άμεση παρατήρηση· το raw πεδίο προσφορών παραμένει «{c.rawBids || "κενό"}».
+          <strong>Εναλλακτική τιμή προσφορών (υπό όρους):</strong> {c.proxyBids} από άλλη πηγή του ΚΗΜΔΗΣ. Δεν είναι η αρχικά
+          δηλωμένη τιμή· οι υποβληθείσες προσφορές παραμένουν «{c.rawBids || "άγνωστο"}».
         </p>
       )}
       {c.decision && (
         <p>
-          <strong>Επισκόπηση v3.2:</strong> {c.decision} · {c.category} · {c.reviewStatus}
+          <strong>Χειροκίνητος έλεγχος:</strong> {DECISION[c.decision] ?? "Υπό επισκόπηση"}
+          {c.category && <> · {CATEGORY[c.category] ?? "Υπό επισκόπηση"}</>}
           {c.reason && <> · Αιτιολογία: {c.reason}</>}
-          {c.source && <> · Προέλευση: {c.source}</>}
-          {c.evidence && <> · Τεκμήρια: {c.evidence}</>}
-          {c.cancellation && c.cancellation !== "not_in_cancellation_review" && <> · Ακύρωση: {c.cancellation}</>}
+          {c.source && <> · Πηγή: {c.source}</>}
         </p>
       )}
-      <p><strong>Είδος πράξης:</strong> {c.kind} · Ρίζα: {c.root || "—"}</p>
-      <details>
-        <summary className="cursor-pointer">Όλα τα raw πεδία</summary>
-        <pre className="mt-1 max-h-64 overflow-auto whitespace-pre-wrap">{JSON.stringify({ overlay: c.record, contracts_raw: c.raw }, null, 1)}</pre>
-      </details>
+      <p><strong>Είδος πράξης:</strong> {KIND[c.kind] ?? "Άγνωστο"}{c.root && c.root !== c.adam && <> · Αρχική σύμβαση: {c.root}</>}</p>
     </div>
+  );
+}
+
+function RelatedActs({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) {
+  const { groups, unlinked } = groupRelatedActs(r.contracts, r.linkedActs);
+  if (!groups.length && !unlinked.length) return null;
+  return (
+    <section className="panel" aria-label="Σχετικές πράξεις">
+      <h2 className="section-title">Σχετικές πράξεις ανά αρχική σύμβαση</h2>
+      <p className="mt-1 text-xs text-muted-foreground">
+        Εμφανίζονται μόνο συνδέσεις που καταγράφονται στο ΚΗΜΔΗΣ ή στον χειροκίνητο έλεγχο· δεν συνάγονται από τίτλους.
+        Οι αξίες δεν αθροίζονται ως επιπλέον δαπάνη.
+      </p>
+      <ul className="mt-3 space-y-3 text-sm">
+        {groups.map((g) => (
+          <li key={g.parent} className="border-l-2 border-primary/40 pl-3">
+            <div className="font-medium">
+              Αρχική σύμβαση {g.parent}
+              {g.parentContract ? ` · ${g.parentContract.title || ""}` : " · εκτός της επιλεγμένης περιόδου"}
+            </div>
+            <ul className="mt-1 space-y-1 text-xs">
+              {g.acts.map((x) => (
+                <li key={x.c.adam}>
+                  <button className="link-btn" onClick={() => onDrill({ title: `Πράξη ${x.c.adam}`, rows: [x.c] })}>{x.c.adam}</button>{" "}
+                  · {x.type} · {isoDate(x.c.displayDate)}
+                  {x.basis && <span className="text-muted-foreground"> · {BASIS_LABEL[x.basis]}</span>}
+                  {x.cautions.map((m) => <span key={m} className="block text-muted-foreground">{m}</span>)}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+      {unlinked.length > 0 && (
+        <div className="mt-4">
+          <h3 className="field-label">Χωρίς τεκμηριωμένη αρχική σύμβαση ({unlinked.length})</h3>
+          <p className="text-xs text-muted-foreground">Η αρχική σύμβαση είναι άγνωστη· δεν αποδίδεται σε καμία σύμβαση.</p>
+          <ul className="mt-1 space-y-1 text-xs">
+            {unlinked.map((x) => (
+              <li key={x.c.adam}>
+                <button className="link-btn" onClick={() => onDrill({ title: `Πράξη ${x.c.adam}`, rows: [x.c] })}>{x.c.adam}</button> · {x.type} · {isoDate(x.c.displayDate)}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </section>
   );
 }
 

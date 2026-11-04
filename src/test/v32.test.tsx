@@ -175,7 +175,7 @@ describe("v3.2 screen with simulated API responses", () => {
     expect(i1).toHaveTextContent("1/6");
     expect(screen.getByTestId("i2")).toHaveTextContent("28/45");
     expect(screen.getByTestId("i3")).toHaveTextContent("3/46");
-    expect(screen.getByTestId("score-exact")).toHaveTextContent("28.470209339774556");
+    expect(screen.getByTestId("aggregate-score")).toHaveAttribute("data-exact", "28.470209339774556");
     // change controls without submitting: shown result stays the snapshot
     fireEvent.click(screen.getByRole("button", { name: "12 μήνες" }));
     fireEvent.click(screen.getByLabelText("Ι1 · Μία μόνο προσφορά"));
@@ -185,7 +185,7 @@ describe("v3.2 screen with simulated API responses", () => {
 
   it("disables execution when no indicator is selected", async () => {
     render(<V32Preview source={controllableSource().src} />);
-    for (const l of ["Ι1 · Μία μόνο προσφορά", "Ι2 · Μη ανταγωνιστική διαδικασία", "Ι3 · Επαναλαμβανόμενες αναθέσεις"]) fireEvent.click(screen.getByLabelText(l));
+    for (const l of ["Ι1 · Μία μόνο προσφορά", "Ι2 · Μη ανταγωνιστική διαδικασία", "Ι3 · Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο"]) fireEvent.click(screen.getByLabelText(l));
     expect(screen.getByRole("button", { name: "Εκτέλεση" })).toBeDisabled();
   });
 
@@ -225,7 +225,7 @@ describe("v3.2 screen with simulated API responses", () => {
     expect(pager).toHaveTextContent(`1 / ${pages}`);
     fireEvent.click(screen.getAllByRole("button", { name: "Επόμενη ›" })[0]!);
     expect(screen.getByLabelText("Σελίδα αναδόχων")).toHaveTextContent(`2 / ${pages}`);
-    expect(screen.getByText(r.contractors[15]!.names.join(" / ") || r.contractors[15]!.key)).toBeInTheDocument();
+    expect(screen.getByText(r.contractors[15]!.names[0] || "Χωρίς όνομα")).toBeInTheDocument();
   }, 60_000);
 
   it("drill-down for proxies shows raw and effective bids separately", async () => {
@@ -236,10 +236,10 @@ describe("v3.2 screen with simulated API responses", () => {
     fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
     await waitFor(() => expect(pending).toHaveLength(1));
     await act(async () => pending[0]!.resolve(data));
-    fireEvent.click(await screen.findByRole("button", { name: /^Με proxy \(/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Με εναλλακτική τιμή προσφορών \(/ }));
     const dlg = await screen.findByRole("dialog");
-    expect(dlg).toHaveTextContent(/proxy/i);
-    expect(dlg).toHaveTextContent(/raw/i);
+    expect(dlg).toHaveTextContent("Υποβληθείσες");
+    expect(dlg).toHaveTextContent("Εναλλακτική τιμή");
   }, 60_000);
 });
 
