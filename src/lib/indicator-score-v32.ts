@@ -25,7 +25,7 @@ export function computeIndicatorScore(r: ScoreInput, selection: IndicatorSelecti
     },
     {
       key: "repeat" as const,
-      name: "Επαναλαμβανόμενες αναθέσεις",
+      name: "Ι3 – Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο",
       value: r.totalContracts > 0 && maxCount > 0 ? 100 * maxCount / r.totalContracts : null,
       missing: r.totalContracts === 0
         ? "Δεν υπάρχουν συμβάσεις στο επιλεγμένο διάστημα (παρονομαστής I3-A=0)."
