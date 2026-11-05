@@ -185,7 +185,7 @@ describe("v3.2 screen with simulated API responses", () => {
 
   it("disables execution when no indicator is selected", async () => {
     render(<V32Preview source={controllableSource().src} />);
-    for (const l of ["Ι1 · Μία μόνο προσφορά", "Ι2 · Μη ανταγωνιστική διαδικασία", "Ι3 · Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο"]) fireEvent.click(screen.getByLabelText(l));
+    for (const l of ["Ι1 · Μία μόνο προσφορά", "Ι2 · Μη ανταγωνιστική διαδικασία", "Ι3 – Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο"]) fireEvent.click(screen.getByLabelText(l));
     expect(screen.getByRole("button", { name: "Εκτέλεση" })).toBeDisabled();
   });
 
