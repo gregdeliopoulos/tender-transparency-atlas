@@ -73,6 +73,16 @@ describe("v3.2 results reproduce the audited reference (Thessaloniki, eligible p
       if (c.cov) expect([r.coverage.i1.num, r.coverage.i1.den]).toEqual(c.cov);
     });
 
+  it("Thessaloniki 12 months, corrected without proxy, matches the mandatory reference", () => {
+    const r = buildV32Result(data, metrics, snap({ period: 12, scenario: "corrected_no_proxy" }));
+    expect(r.reference.mismatches).toEqual([]);
+    expect(r.analysis.totalContracts).toBe(325);
+    expect([r.analysis.singleBid.num, r.analysis.singleBid.den]).toEqual([28, 78]);
+    expect([r.analysis.nonCompetitive.num, r.analysis.nonCompetitive.den]).toEqual([226, 319]);
+    expect([r.raw.i3_num, r.raw.i3_den]).toEqual([12, 325]);
+    expect(Math.abs((r.score.value ?? NaN) - 36.812046191356536)).toBeLessThanOrEqual(1e-9);
+  });
+
   it("every selection of every scenario/view agrees with the reference rows for Thessaloniki", () => {
     for (const scenario of ["original_v3", "corrected_no_proxy", "corrected_eligible_proxy"] as const)
       for (const view of ["historical_2026_03_31", "corrected_review_2026_10_23"] as const)
@@ -226,6 +236,31 @@ describe("v3.2 screen with simulated API responses", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "Επόμενη ›" })[0]!);
     expect(screen.getByLabelText("Σελίδα αναδόχων")).toHaveTextContent(`2 / ${pages}`);
     expect(screen.getByText(r.contractors[15]!.names[0] || "Χωρίς όνομα")).toBeInTheDocument();
+  }, 60_000);
+
+  it("keeps exclusions behind a toggle and shows no internal provenance or diagnostic lines", async () => {
+    const { src, pending } = controllableSource();
+    render(<V32Preview source={src} />);
+    await screen.findByRole("option", { name: THESS });
+    fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
+    await waitFor(() => expect(pending).toHaveLength(1));
+    await act(async () => pending[0]!.resolve(data));
+    await screen.findByTestId("i1");
+    // removed from the main page
+    expect(screen.queryByText(/Σχετικές πράξεις ανά αρχική σύμβαση/)).not.toBeInTheDocument();
+    expect(screen.queryByText("Προέλευση")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Συμφωνία με όλους τους δείκτες αναφοράς/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/KHMDHS_manual_review/)).not.toBeInTheDocument();
+    // exclusions behind a toggle: only ADAM, act type, plain reason
+    fireEvent.click(screen.getByText(/Προβολή εξαιρέσεων/));
+    expect(screen.getByText("26SYMV018496250")).toBeInTheDocument();
+    expect(screen.getAllByText("Εκτελεστική σύμβαση").length).toBeGreaterThan(0);
+    expect(screen.getByText(/Παράταση 1ης επιμέρους Νέας Παραλίας/)).toBeInTheDocument();
+    expect(screen.queryByText(/απόσπασμα χρήστη/)).not.toBeInTheDocument();
+    // temporal view under advanced options, historical stays the default
+    const viewSelect = screen.getByLabelText("Χρονική όψη");
+    expect(viewSelect).toHaveValue("historical_2026_03_31");
+    expect(viewSelect.closest("details")).not.toBeNull();
   }, 60_000);
 
   it("drill-down for proxies shows raw and effective bids separately", async () => {
