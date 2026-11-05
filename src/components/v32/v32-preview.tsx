@@ -4,7 +4,6 @@ import { hasSelectedIndicator, type IndicatorSelection } from "@/lib/indicator-s
 import type { Period, Scenario, View } from "@/lib/procurement-v32";
 import type { MetricRow, V32Source } from "@/lib/v32-api";
 import { V32_FINGERPRINT } from "@/lib/v32-config";
-import { BASIS_LABEL, groupRelatedActs } from "@/lib/v32-related";
 import {
   buildV32Result,
   municipalitiesFromMetrics,
@@ -19,7 +18,7 @@ const DEFAULT_MUNI = "Δήμος Θεσσαλονίκης";
 
 export const SCENARIO_LABEL: Record<Scenario, string> = {
   original_v3: "Αρχικό v3 (χωρίς διορθώσεις)",
-  corrected_no_proxy: "Διορθωμένο, μόνο με τις υποβληθείσες προσφορές",
+  corrected_no_proxy: "Διορθωμένο — χωρίς εναλλακτικές τιμές προσφορών",
   corrected_eligible_proxy: "Διορθωμένο, με εναλλακτικές τιμές προσφορών όπου επιτρέπεται",
 };
 export const VIEW_LABEL: Record<View, string> = {
@@ -34,7 +33,7 @@ const PERIOD_LABEL: Record<Period, string> = {
 const IND_LABEL = [
   ["single", "Ι1 · Μία μόνο προσφορά"],
   ["noncomp", "Ι2 · Μη ανταγωνιστική διαδικασία"],
-  ["repeat", "Ι3 · Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο"],
+  ["repeat", "Ι3 – Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο"],
 ] as const;
 
 const fmt = (v: number, d = 2) => v.toLocaleString("el-GR", { maximumFractionDigits: d });
