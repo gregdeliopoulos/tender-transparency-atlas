@@ -377,39 +377,34 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
           {drillBtn("Εκκρεμείς χειροκίνητες επισκοπήσεις", r.groups.pending, "Διατηρούνται υπό επιφύλαξη: ακυρώσεις και πολυτμηματικές με εκκρεμή απόφαση.")}
           {drillBtn("Μεταγενέστερες πράξεις της περιόδου", r.linkedActs, "Πράξεις που δεν μετρώνται ως αρχικές αναθέσεις.")}
         </div>
-      </section>
-
-      <RelatedActs r={r} onDrill={onDrill} />
-
-      <section className="panel" aria-label="Προτεινόμενες εξαιρέσεις">
-        <h2 className="section-title">Προτεινόμενες εξαιρέσεις ({r.exclusions.length})</h2>
-        <p className="mt-1 text-xs text-muted-foreground">
-          Χωριστή λίστα· δεν περιλαμβάνονται στον αναλυτικό πληθυσμό των διορθωμένων σεναρίων (στο Αρχικό v3 περιλαμβάνονται). Πρόταση, όχι οριστική απόφαση.
+        <p className="mt-4 text-sm">
+          {r.exclusions.length} πράξεις προτείνονται για εξαίρεση από τις αρχικές αναθέσεις των διορθωμένων σεναρίων,
+          επειδή αφορούν παρατάσεις ή επιμέρους/εκτελεστικές συμβάσεις. Είναι πρόταση, όχι οριστική απόφαση· στο
+          σενάριο «Αρχικό v3» περιλαμβάνονται.
         </p>
-        <div className="mt-3 overflow-x-auto">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>ΑΔΑΜ</th>
-                <th>Δήμος / ημ/νία</th>
-                <th>Αιτιολογία</th>
-                <th>Προέλευση</th>
-                <th>Στην επιλογή</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.exclusions.map(({ c, inSelection, included }) => (
-                <tr key={c.adam}>
-                  <td className="whitespace-nowrap tabular-nums">{c.adam}</td>
-                  <td className="text-xs">{c.record["municipality"]}<br />{isoDate(c.displayDate)}</td>
-                  <td className="text-xs">{c.reason}</td>
-                  <td className="text-xs text-muted-foreground">{c.source}<br />{c.evidence}</td>
-                  <td className="text-xs">{inSelection ? (included ? "Ναι· περιλαμβάνεται (Αρχικό v3)" : "Ναι· εξαιρείται") : "Όχι"}</td>
+        <details className="mt-2">
+          <summary className="link-btn cursor-pointer">Προβολή εξαιρέσεων ({r.exclusions.length})</summary>
+          <div className="mt-3 overflow-x-auto">
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>ΑΔΑΜ</th>
+                  <th>Τύπος πράξης</th>
+                  <th>Αιτιολογία</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody>
+                {r.exclusions.map(({ c }) => (
+                  <tr key={c.adam}>
+                    <td className="whitespace-nowrap tabular-nums">{c.adam}</td>
+                    <td className="text-xs">{CATEGORY[c.category] ?? "Υπό επισκόπηση"}</td>
+                    <td className="text-xs">{plainReason(c.reason) || "Προτείνεται εξαίρεση από τις αρχικές αναθέσεις."}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       </section>
     </>
   );
