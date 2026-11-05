@@ -45,6 +45,16 @@ const isoDate = (s: string) => {
   return m ? `${m[3]}/${m[2]}/${m[1]}` : s || "—";
 };
 
+// Presentation-only cleanup of review reasons: drops internal review notes (file names,
+// developer remarks, non-Greek internal memos). The underlying data stay intact.
+const DEV_NOTE_FRAGMENTS = ["απόσπασμα χρήστη", "κατά audit", "επιβεβαιωμένη από χρήστη", "ελεγμένα PDF εκτελεστικής και μητρικής", "PDF"];
+function plainReason(reason: string): string {
+  let t = (reason.split(";")[0] ?? "").trim();
+  if (!/[Ά-ώΑ-Ωα-ω]/.test(t)) return ""; // internal note, not for display
+  for (const f of DEV_NOTE_FRAGMENTS) t = t.replaceAll(f, "");
+  return t.replace(/\s+/g, " ").replace(/^[\s,·]+|[\s,·]+$/g, "");
+}
+
 type Drill = { title: string; rows: V32Contract[]; note?: string | undefined };
 
 export function V32Preview({ source }: { source: V32Source | null }) {
@@ -619,59 +629,11 @@ function Details({ c }: { c: V32Contract }) {
         <p>
           <strong>Χειροκίνητος έλεγχος:</strong> {DECISION[c.decision] ?? "Υπό επισκόπηση"}
           {c.category && <> · {CATEGORY[c.category] ?? "Υπό επισκόπηση"}</>}
-          {c.reason && <> · Αιτιολογία: {c.reason}</>}
-          {c.source && <> · Πηγή: {c.source}</>}
+          {plainReason(c.reason) && <> · Αιτιολογία: {plainReason(c.reason)}</>}
         </p>
       )}
-      <p><strong>Είδος πράξης:</strong> {KIND[c.kind] ?? "Άγνωστο"}{c.root && c.root !== c.adam && <> · Αρχική σύμβαση: {c.root}</>}</p>
+      <p><strong>Είδος πράξης:</strong> {KIND[c.kind] ?? "Άγνωστο"}</p>
     </div>
-  );
-}
-
-function RelatedActs({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) {
-  const { groups, unlinked } = groupRelatedActs(r.contracts, r.linkedActs);
-  if (!groups.length && !unlinked.length) return null;
-  return (
-    <section className="panel" aria-label="Σχετικές πράξεις">
-      <h2 className="section-title">Σχετικές πράξεις ανά αρχική σύμβαση</h2>
-      <p className="mt-1 text-xs text-muted-foreground">
-        Εμφανίζονται μόνο συνδέσεις που καταγράφονται στο ΚΗΜΔΗΣ ή στον χειροκίνητο έλεγχο· δεν συνάγονται από τίτλους.
-        Οι αξίες δεν αθροίζονται ως επιπλέον δαπάνη.
-      </p>
-      <ul className="mt-3 space-y-3 text-sm">
-        {groups.map((g) => (
-          <li key={g.parent} className="border-l-2 border-primary/40 pl-3">
-            <div className="font-medium">
-              Αρχική σύμβαση {g.parent}
-              {g.parentContract ? ` · ${g.parentContract.title || ""}` : " · εκτός της επιλεγμένης περιόδου"}
-            </div>
-            <ul className="mt-1 space-y-1 text-xs">
-              {g.acts.map((x) => (
-                <li key={x.c.adam}>
-                  <button className="link-btn" onClick={() => onDrill({ title: `Πράξη ${x.c.adam}`, rows: [x.c] })}>{x.c.adam}</button>{" "}
-                  · {x.type} · {isoDate(x.c.displayDate)}
-                  {x.basis && <span className="text-muted-foreground"> · {BASIS_LABEL[x.basis]}</span>}
-                  {x.cautions.map((m) => <span key={m} className="block text-muted-foreground">{m}</span>)}
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
-      </ul>
-      {unlinked.length > 0 && (
-        <div className="mt-4">
-          <h3 className="field-label">Χωρίς τεκμηριωμένη αρχική σύμβαση ({unlinked.length})</h3>
-          <p className="text-xs text-muted-foreground">Η αρχική σύμβαση είναι άγνωστη· δεν αποδίδεται σε καμία σύμβαση.</p>
-          <ul className="mt-1 space-y-1 text-xs">
-            {unlinked.map((x) => (
-              <li key={x.c.adam}>
-                <button className="link-btn" onClick={() => onDrill({ title: `Πράξη ${x.c.adam}`, rows: [x.c] })}>{x.c.adam}</button> · {x.type} · {isoDate(x.c.displayDate)}
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </section>
   );
 }
 
