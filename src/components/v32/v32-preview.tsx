@@ -181,17 +181,21 @@ export function V32Preview({ source }: { source: V32Source | null }) {
               ))}
             </select>
           </label>
-          <label className="block">
+        </div>
+        <details className="mt-4">
+          <summary className="cursor-pointer text-sm text-muted-foreground">Προχωρημένες επιλογές</summary>
+          <label className="mt-2 block max-w-sm">
             <span className="field-label">Χρονική όψη</span>
             <select aria-label="Χρονική όψη" className="field mt-1" value={view} onChange={(e) => setView(e.target.value as View)}>
               {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
                 <option key={v} value={v}>
                   {VIEW_LABEL[v]}
+                  {v === "historical_2026_03_31" ? " (προεπιλογή)" : ""}
                 </option>
               ))}
             </select>
           </label>
-        </div>
+        </details>
         <Button
           onClick={run}
           disabled={loading || !hasSelectedIndicator(sel)}
@@ -280,12 +284,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
           <Stat label="Συμβάσεις αρχικού πληθυσμού" value={`N = ${a.totalContracts}`} />
           <Stat label="Σενάριο" value={SCENARIO_LABEL[s.scenario]} />
           <Stat label="Χρονική όψη" value={VIEW_LABEL[s.view]} />
-          <Stat label="Δείκτες" value={IND_LABEL.filter(([k]) => s.selection[k]).map(([, l]) => l.split(" · ")[0]).join(" + ")} />
+          <Stat label="Δείκτες" value={IND_LABEL.filter(([k]) => s.selection[k]).map(([, l]) => l.split(/ [·–] /)[0]).join(" + ")} />
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">
           Οι δύο χρονικές όψεις δίνουν προσωρινά ίδιους αριθμούς επειδή η πολιτική για τις ακυρώσεις εκκρεμεί
-          (3 ακυρώσεις και 8 πολυτμηματικές υπό επισκόπηση), όχι επειδή αγνοούνται οι ημερομηνίες. Συμφωνία με
-          όλους τους δείκτες αναφοράς της ελεγμένης έκδοσης: ναι.
+          (3 ακυρώσεις και 8 πολυτμηματικές υπό επισκόπηση), όχι επειδή αγνοούνται οι ημερομηνίες.
         </p>
         {a.totalContracts === 0 && (
           <p className="mt-3 text-sm text-foreground">Δεν υπάρχουν συμβάσεις για αυτή την επιλογή· οι δείκτες είναι μη υπολογίσιμοι (όχι μηδέν).</p>
@@ -339,7 +342,7 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
         )}
         {s.selection.repeat && (
           <div className="panel" data-testid="i3">
-            <h3 className="section-title">Ι3 · Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο</h3>
+            <h3 className="section-title">Ι3 – Συγκέντρωση αναθέσεων στον συχνότερο ανάδοχο</h3>
             <p className="mt-3 font-serif text-3xl">
               {r.raw.i3_num}/{r.raw.i3_den} <span className="text-lg text-muted-foreground">({pct(r.raw.i3_num, r.raw.i3_den)})</span>
             </p>
