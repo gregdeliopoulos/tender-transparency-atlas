@@ -283,6 +283,7 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
             <p className="mt-2 text-sm">
               Σε {a.singleBid.num} από τις {a.singleBid.den} ανταγωνιστικές διαδικασίες με γνωστό αριθμό προσφορών υποβλήθηκε μόνο μία προσφορά.
             </p>
+            <I1Warning r={r} />
             <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
               <li>Γνωστός αριθμός προσφορών σε {r.coverage.i1.num} από {r.coverage.i1.den} ανταγωνιστικές διαδικασίες</li>
               <li>Ανταγωνιστικές χωρίς αξιοποιήσιμο αριθμό προσφορών: {a.singleBid.notComputable}</li>
@@ -305,7 +306,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
               {a.nonCompetitive.num}/{a.nonCompetitive.den} <span className="text-lg text-muted-foreground">({pct(a.nonCompetitive.num, a.nonCompetitive.den)})</span>
             </p>
             <p className="mt-2 text-sm">
-              {a.nonCompetitive.num} από τις {a.nonCompetitive.den} συμβάσεις με γνωστό είδος διαδικασίας ανατέθηκαν χωρίς ανοιχτό ανταγωνισμό.
+              {a.nonCompetitive.num} από τις {a.nonCompetitive.den} συμβάσεις με γνωστό είδος διαδικασίας ταξινομήθηκαν ως μη
+              ανταγωνιστικές, σύμφωνα με την καταχωρισμένη διαδικασία ανάθεσης.
+            </p>
+            <p className="mt-1 text-sm">
+              Η χρήση μη ανταγωνιστικής διαδικασίας δεν συνεπάγεται από μόνη της παρατυπία ή παρανομία.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               Γνωστό είδος διαδικασίας σε {r.coverage.i2.num} από {r.coverage.i2.den}· άγνωστο σε {a.nonCompetitive.unknown} (δεν μετρώνται).
@@ -354,9 +359,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
           {drillBtn("Μεταγενέστερες πράξεις της περιόδου", r.linkedActs, "Πράξεις που δεν μετρώνται ως αρχικές αναθέσεις.")}
         </div>
         <p className="mt-4 text-sm">
-          {r.exclusions.length} πράξεις προτείνονται για εξαίρεση από τις αρχικές αναθέσεις των διορθωμένων σεναρίων,
-          επειδή αφορούν παρατάσεις ή επιμέρους/εκτελεστικές συμβάσεις. Είναι πρόταση, όχι οριστική απόφαση· στο
-          σενάριο «Αρχικό v3» περιλαμβάνονται.
+          Πέρα από τις μεταγενέστερες πράξεις που είχαν ήδη αναγνωριστεί από τα δεδομένα του ΚΗΜΔΗΣ, ο στοχευμένος
+          έλεγχος εντόπισε {r.exclusions.length} επιπλέον καταχωρίσεις που προτείνεται να μην υπολογίζονται ως
+          ανεξάρτητες αρχικές αναθέσεις. Πρόκειται για παρατάσεις ή επιμέρους/εκτελεστικές συμβάσεις. Οι εγγραφές
+          διατηρούνται στο αρχικό σύνολο δεδομένων και οι εξαιρέσεις εφαρμόζονται μόνο στο διορθωμένο ερευνητικό
+          σενάριο.
         </p>
         <details className="mt-2">
           <summary className="link-btn cursor-pointer">Προβολή εξαιρέσεων ({r.exclusions.length})</summary>
