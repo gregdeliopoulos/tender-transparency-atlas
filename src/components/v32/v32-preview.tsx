@@ -16,15 +16,11 @@ export const CONDITIONAL_LABEL = "Πειραματικό αποτέλεσμα �
 export const NOT_CONFIGURED = "Η δοκιμαστική σύνδεση δεν έχει ρυθμιστεί";
 const DEFAULT_MUNI = "Δήμος Θεσσαλονίκης";
 
-export const SCENARIO_LABEL: Record<Scenario, string> = {
-  original_v3: "Αρχικό v3 (χωρίς διορθώσεις)",
-  corrected_no_proxy: "Διορθωμένο — χωρίς εναλλακτικές τιμές προσφορών",
-  corrected_eligible_proxy: "Διορθωμένο, με εναλλακτικές τιμές προσφορών όπου επιτρέπεται",
-};
-export const VIEW_LABEL: Record<View, string> = {
-  historical_2026_03_31: "Ιστορική όψη 31/03/2026",
-  corrected_review_2026_10_23: "Διορθωμένη επισκόπηση 23/10/2026",
-};
+// The end user does not choose a processing version: the app always uses the corrected
+// research scenario without proxy bid values, at the historical reference date 31/03/2026.
+// The other scenarios/views stay in the data and computation code for sensitivity analysis.
+export const FIXED_SCENARIO: Scenario = "corrected_no_proxy";
+export const FIXED_VIEW: View = "historical_2026_03_31";
 const PERIOD_LABEL: Record<Period, string> = {
   3: "01/01/2026 – 31/03/2026",
   6: "01/10/2025 – 31/03/2026",
@@ -61,8 +57,6 @@ export function V32Preview({ source }: { source: V32Source | null }) {
   const [metrics, setMetrics] = useState<MetricRow[] | null>(null);
   const [muni, setMuni] = useState(DEFAULT_MUNI);
   const [period, setPeriod] = useState<Period>(12);
-  const [scenario, setScenario] = useState<Scenario>("corrected_no_proxy");
-  const [view, setView] = useState<View>("historical_2026_03_31");
   const [sel, setSel] = useState<IndicatorSelection>({ single: true, noncomp: true, repeat: true });
   const [result, setResult] = useState<V32Result | null>(null);
   const [loading, setLoading] = useState(false);
@@ -121,7 +115,7 @@ export function V32Preview({ source }: { source: V32Source | null }) {
     ctrl.current?.abort();
     const ac = new AbortController();
     ctrl.current = ac;
-    const snap: V32Snapshot = { id, municipality: muni, period, scenario, view, selection: { ...sel } };
+    const snap: V32Snapshot = { id, municipality: muni, period, scenario: FIXED_SCENARIO, view: FIXED_VIEW, selection: { ...sel } };
     setDrill(null);
     setLoading(true);
     setError(null);
@@ -180,32 +174,7 @@ export function V32Preview({ source }: { source: V32Source | null }) {
               ))}
             </div>
           </fieldset>
-          <label className="block">
-            <span className="field-label">Σενάριο</span>
-            <select aria-label="Σενάριο" className="field mt-1" value={scenario} onChange={(e) => setScenario(e.target.value as Scenario)}>
-              {(Object.keys(SCENARIO_LABEL) as Scenario[]).map((s) => (
-                <option key={s} value={s}>
-                  {SCENARIO_LABEL[s]}
-                  {s === "corrected_no_proxy" ? " (προεπιλογή)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-muted-foreground">Προχωρημένες επιλογές</summary>
-          <label className="mt-2 block max-w-sm">
-            <span className="field-label">Χρονική όψη</span>
-            <select aria-label="Χρονική όψη" className="field mt-1" value={view} onChange={(e) => setView(e.target.value as View)}>
-              {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
-                <option key={v} value={v}>
-                  {VIEW_LABEL[v]}
-                  {v === "historical_2026_03_31" ? " (προεπιλογή)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        </details>
         <Button
           onClick={run}
           disabled={loading || !hasSelectedIndicator(sel)}
