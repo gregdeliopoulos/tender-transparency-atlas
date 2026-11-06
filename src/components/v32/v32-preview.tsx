@@ -16,15 +16,11 @@ export const CONDITIONAL_LABEL = "Πειραματικό αποτέλεσμα �
 export const NOT_CONFIGURED = "Η δοκιμαστική σύνδεση δεν έχει ρυθμιστεί";
 const DEFAULT_MUNI = "Δήμος Θεσσαλονίκης";
 
-export const SCENARIO_LABEL: Record<Scenario, string> = {
-  original_v3: "Αρχικό v3 (χωρίς διορθώσεις)",
-  corrected_no_proxy: "Διορθωμένο — χωρίς εναλλακτικές τιμές προσφορών",
-  corrected_eligible_proxy: "Διορθωμένο, με εναλλακτικές τιμές προσφορών όπου επιτρέπεται",
-};
-export const VIEW_LABEL: Record<View, string> = {
-  historical_2026_03_31: "Ιστορική όψη 31/03/2026",
-  corrected_review_2026_10_23: "Διορθωμένη επισκόπηση 23/10/2026",
-};
+// The end user does not choose a processing version: the app always uses the corrected
+// research scenario without proxy bid values, at the historical reference date 31/03/2026.
+// The other scenarios/views stay in the data and computation code for sensitivity analysis.
+export const FIXED_SCENARIO: Scenario = "corrected_no_proxy";
+export const FIXED_VIEW: View = "historical_2026_03_31";
 const PERIOD_LABEL: Record<Period, string> = {
   3: "01/01/2026 – 31/03/2026",
   6: "01/10/2025 – 31/03/2026",
@@ -61,8 +57,6 @@ export function V32Preview({ source }: { source: V32Source | null }) {
   const [metrics, setMetrics] = useState<MetricRow[] | null>(null);
   const [muni, setMuni] = useState(DEFAULT_MUNI);
   const [period, setPeriod] = useState<Period>(12);
-  const [scenario, setScenario] = useState<Scenario>("corrected_no_proxy");
-  const [view, setView] = useState<View>("historical_2026_03_31");
   const [sel, setSel] = useState<IndicatorSelection>({ single: true, noncomp: true, repeat: true });
   const [result, setResult] = useState<V32Result | null>(null);
   const [loading, setLoading] = useState(false);
@@ -121,7 +115,7 @@ export function V32Preview({ source }: { source: V32Source | null }) {
     ctrl.current?.abort();
     const ac = new AbortController();
     ctrl.current = ac;
-    const snap: V32Snapshot = { id, municipality: muni, period, scenario, view, selection: { ...sel } };
+    const snap: V32Snapshot = { id, municipality: muni, period, scenario: FIXED_SCENARIO, view: FIXED_VIEW, selection: { ...sel } };
     setDrill(null);
     setLoading(true);
     setError(null);
@@ -180,32 +174,7 @@ export function V32Preview({ source }: { source: V32Source | null }) {
               ))}
             </div>
           </fieldset>
-          <label className="block">
-            <span className="field-label">Σενάριο</span>
-            <select aria-label="Σενάριο" className="field mt-1" value={scenario} onChange={(e) => setScenario(e.target.value as Scenario)}>
-              {(Object.keys(SCENARIO_LABEL) as Scenario[]).map((s) => (
-                <option key={s} value={s}>
-                  {SCENARIO_LABEL[s]}
-                  {s === "corrected_no_proxy" ? " (προεπιλογή)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
         </div>
-        <details className="mt-4">
-          <summary className="cursor-pointer text-sm text-muted-foreground">Προχωρημένες επιλογές</summary>
-          <label className="mt-2 block max-w-sm">
-            <span className="field-label">Χρονική όψη</span>
-            <select aria-label="Χρονική όψη" className="field mt-1" value={view} onChange={(e) => setView(e.target.value as View)}>
-              {(Object.keys(VIEW_LABEL) as View[]).map((v) => (
-                <option key={v} value={v}>
-                  {VIEW_LABEL[v]}
-                  {v === "historical_2026_03_31" ? " (προεπιλογή)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        </details>
         <Button
           onClick={run}
           disabled={loading || !hasSelectedIndicator(sel)}
@@ -292,13 +261,10 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
           <Stat label="Δήμος" value={s.municipality} />
           <Stat label="Περίοδος" value={`${s.period} μήνες · ${PERIOD_LABEL[s.period]}`} />
           <Stat label="Συμβάσεις αρχικού πληθυσμού" value={`N = ${a.totalContracts}`} />
-          <Stat label="Σενάριο" value={SCENARIO_LABEL[s.scenario]} />
-          <Stat label="Χρονική όψη" value={VIEW_LABEL[s.view]} />
           <Stat label="Δείκτες" value={IND_LABEL.filter(([k]) => s.selection[k]).map(([, l]) => l.split(/ [·–] /)[0]).join(" + ")} />
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">
-          Οι δύο χρονικές όψεις δίνουν προσωρινά ίδιους αριθμούς επειδή η πολιτική για τις ακυρώσεις εκκρεμεί
-          (3 ακυρώσεις και 8 πολυτμηματικές υπό επισκόπηση), όχι επειδή αγνοούνται οι ημερομηνίες.
+          Ημερομηνία αναφοράς: 31/03/2026. Ο χειρισμός ορισμένων ακυρωμένων πράξεων παραμένει υπό εξέταση.
         </p>
         {a.totalContracts === 0 && (
           <p className="mt-3 text-sm text-foreground">Δεν υπάρχουν συμβάσεις για αυτή την επιλογή· οι δείκτες είναι μη υπολογίσιμοι (όχι μηδέν).</p>
@@ -317,6 +283,7 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
             <p className="mt-2 text-sm">
               Σε {a.singleBid.num} από τις {a.singleBid.den} ανταγωνιστικές διαδικασίες με γνωστό αριθμό προσφορών υποβλήθηκε μόνο μία προσφορά.
             </p>
+            <I1Warning r={r} />
             <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
               <li>Γνωστός αριθμός προσφορών σε {r.coverage.i1.num} από {r.coverage.i1.den} ανταγωνιστικές διαδικασίες</li>
               <li>Ανταγωνιστικές χωρίς αξιοποιήσιμο αριθμό προσφορών: {a.singleBid.notComputable}</li>
@@ -339,7 +306,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
               {a.nonCompetitive.num}/{a.nonCompetitive.den} <span className="text-lg text-muted-foreground">({pct(a.nonCompetitive.num, a.nonCompetitive.den)})</span>
             </p>
             <p className="mt-2 text-sm">
-              {a.nonCompetitive.num} από τις {a.nonCompetitive.den} συμβάσεις με γνωστό είδος διαδικασίας ανατέθηκαν χωρίς ανοιχτό ανταγωνισμό.
+              {a.nonCompetitive.num} από τις {a.nonCompetitive.den} συμβάσεις με γνωστό είδος διαδικασίας ταξινομήθηκαν ως μη
+              ανταγωνιστικές, σύμφωνα με την καταχωρισμένη διαδικασία ανάθεσης.
+            </p>
+            <p className="mt-1 text-sm">
+              Η χρήση μη ανταγωνιστικής διαδικασίας δεν συνεπάγεται από μόνη της παρατυπία ή παρανομία.
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
               Γνωστό είδος διαδικασίας σε {r.coverage.i2.num} από {r.coverage.i2.den}· άγνωστο σε {a.nonCompetitive.unknown} (δεν μετρώνται).
@@ -388,9 +359,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
           {drillBtn("Μεταγενέστερες πράξεις της περιόδου", r.linkedActs, "Πράξεις που δεν μετρώνται ως αρχικές αναθέσεις.")}
         </div>
         <p className="mt-4 text-sm">
-          {r.exclusions.length} πράξεις προτείνονται για εξαίρεση από τις αρχικές αναθέσεις των διορθωμένων σεναρίων,
-          επειδή αφορούν παρατάσεις ή επιμέρους/εκτελεστικές συμβάσεις. Είναι πρόταση, όχι οριστική απόφαση· στο
-          σενάριο «Αρχικό v3» περιλαμβάνονται.
+          Πέρα από τις μεταγενέστερες πράξεις που είχαν ήδη αναγνωριστεί από τα δεδομένα του ΚΗΜΔΗΣ, ο στοχευμένος
+          έλεγχος εντόπισε {r.exclusions.length} επιπλέον καταχωρίσεις που προτείνεται να μην υπολογίζονται ως
+          ανεξάρτητες αρχικές αναθέσεις. Πρόκειται για παρατάσεις ή επιμέρους/εκτελεστικές συμβάσεις. Οι εγγραφές
+          διατηρούνται στο αρχικό σύνολο δεδομένων και οι εξαιρέσεις εφαρμόζονται μόνο στο διορθωμένο ερευνητικό
+          σενάριο.
         </p>
         <details className="mt-2">
           <summary className="link-btn cursor-pointer">Προβολή εξαιρέσεων ({r.exclusions.length})</summary>
@@ -416,6 +389,12 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
           </div>
         </details>
       </section>
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Η ανάλυση βασίζεται σε ερευνητικό σύνολο δεδομένων του ΚΗΜΔΗΣ, στο οποίο έχουν εφαρμοστεί τεκμηριωμένοι
+        κανόνες διαχωρισμού αρχικών συμβάσεων και μεταγενέστερων πράξεων. Ορισμένες περιπτώσεις παραμένουν υπό
+        διερεύνηση.
+      </p>
     </>
   );
 }
