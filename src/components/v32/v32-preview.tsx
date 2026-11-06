@@ -261,13 +261,10 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
           <Stat label="Δήμος" value={s.municipality} />
           <Stat label="Περίοδος" value={`${s.period} μήνες · ${PERIOD_LABEL[s.period]}`} />
           <Stat label="Συμβάσεις αρχικού πληθυσμού" value={`N = ${a.totalContracts}`} />
-          <Stat label="Σενάριο" value={SCENARIO_LABEL[s.scenario]} />
-          <Stat label="Χρονική όψη" value={VIEW_LABEL[s.view]} />
           <Stat label="Δείκτες" value={IND_LABEL.filter(([k]) => s.selection[k]).map(([, l]) => l.split(/ [·–] /)[0]).join(" + ")} />
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">
-          Οι δύο χρονικές όψεις δίνουν προσωρινά ίδιους αριθμούς επειδή η πολιτική για τις ακυρώσεις εκκρεμεί
-          (3 ακυρώσεις και 8 πολυτμηματικές υπό επισκόπηση), όχι επειδή αγνοούνται οι ημερομηνίες.
+          Ημερομηνία αναφοράς: 31/03/2026. Ο χειρισμός ορισμένων ακυρωμένων πράξεων παραμένει υπό εξέταση.
         </p>
         {a.totalContracts === 0 && (
           <p className="mt-3 text-sm text-foreground">Δεν υπάρχουν συμβάσεις για αυτή την επιλογή· οι δείκτες είναι μη υπολογίσιμοι (όχι μηδέν).</p>
@@ -385,6 +382,12 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
           </div>
         </details>
       </section>
+
+      <p className="text-xs leading-relaxed text-muted-foreground">
+        Η ανάλυση βασίζεται σε ερευνητικό σύνολο δεδομένων του ΚΗΜΔΗΣ, στο οποίο έχουν εφαρμοστεί τεκμηριωμένοι
+        κανόνες διαχωρισμού αρχικών συμβάσεων και μεταγενέστερων πράξεων. Ορισμένες περιπτώσεις παραμένουν υπό
+        διερεύνηση.
+      </p>
     </>
   );
 }
