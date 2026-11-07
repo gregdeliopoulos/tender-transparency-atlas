@@ -399,6 +399,27 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
   );
 }
 
+// Presentation-only diagnostic warnings for I1; the indicator computation is unchanged.
+function I1Warning({ r }: { r: V32Result }) {
+  const den = r.analysis.singleBid.den;
+  const cov = r.coverage.i1;
+  const covPct = cov.den > 0 ? cov.num / cov.den : null;
+  const limited = covPct !== null && covPct < 0.5;
+  const small = den >= 1 && den <= 9;
+  if (!limited && !small) return null;
+  const coverageText = `ο υποδείκτης υπολογίζεται από ${cov.num} από τις ${cov.den} ανταγωνιστικές συμβάσεις (${fmt(100 * (covPct ?? 0), 1)}%)`;
+  const text = limited && small
+    ? `Περιορισμένη κάλυψη δεδομένων: ${coverageText}. Το αποτέλεσμα βασίζεται σε μικρό αριθμό παρατηρήσεων και χρειάζεται ιδιαίτερη προσοχή στην ερμηνεία του.`
+    : limited
+      ? `Περιορισμένη κάλυψη δεδομένων: ${coverageText}.`
+      : `Μικρό δείγμα συμβάσεων: ο υποδείκτης υπολογίζεται από ${den} συμβάσεις· χρειάζεται ιδιαίτερη προσοχή στην ερμηνεία του.`;
+  return (
+    <p role="alert" data-testid="i1-warning" className="mt-2 rounded-md border border-primary/40 bg-accent px-3 py-2 text-sm">
+      {text}
+    </p>
+  );
+}
+
 function ScoreCard({ r }: { r: V32Result }) {
   const sc = r.score;
   return (
