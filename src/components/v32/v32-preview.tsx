@@ -281,19 +281,41 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
               {a.singleBid.num}/{a.singleBid.den} <span className="text-lg text-muted-foreground">({pct(a.singleBid.num, a.singleBid.den)})</span>
             </p>
             <p className="mt-2 text-sm">
-              Σε {a.singleBid.num} από τις {a.singleBid.den} ανταγωνιστικές διαδικασίες με γνωστό αριθμό προσφορών υποβλήθηκε μόνο μία προσφορά.
+              Σε {a.singleBid.num} από τις {a.singleBid.den} αρχικές συμβάσεις ανταγωνιστικής διαδικασίας με γνωστό
+              αριθμό προσφορών υποβλήθηκε μόνο μία προσφορά.
+            </p>
+            <p className="mt-2 text-sm text-muted-foreground">
+              Ο Ι1 εξετάζει μόνο ανταγωνιστικές συμβάσεις στις οποίες γνωρίζουμε πόσες προσφορές υποβλήθηκαν.
+              Δεν δείχνει από μόνος του ότι έγινε κάποια παρατυπία.
             </p>
             <I1Warning r={r} />
-            <ul className="mt-2 space-y-0.5 text-xs text-muted-foreground">
-              <li>Γνωστός αριθμός προσφορών σε {r.coverage.i1.num} από {r.coverage.i1.den} ανταγωνιστικές διαδικασίες</li>
-              <li>Ανταγωνιστικές χωρίς αξιοποιήσιμο αριθμό προσφορών: {a.singleBid.notComputable}</li>
-              <li>Μη ανταγωνιστικές (δεν εξετάζονται εδώ): {a.singleBid.outOfScope}</li>
-              <li>Άγνωστο είδος διαδικασίας: {a.nonCompetitive.unknown}</li>
-              {r.raw.proxy_n > 0 && <li>Με εναλλακτική τιμή προσφορών (υπό όρους): {r.raw.proxy_n}</li>}
-            </ul>
+            <details className="mt-3 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-medium text-foreground">Γιατί δεν συμμετέχουν όλες οι συμβάσεις στον Ι1;</summary>
+              <div className="mt-2 space-y-2 text-muted-foreground">
+                <p>
+                  <strong className="text-foreground">Εκτός πεδίου ({a.singleBid.outOfScope}):</strong> μη ανταγωνιστικές
+                  συμβάσεις. Ο αριθμός προσφορών δεν εξετάζεται με αυτόν τον υποδείκτη σε αυτές τις διαδικασίες.
+                </p>
+                <p>
+                  <strong className="text-foreground">Μη υπολογίσιμες ({a.singleBid.notComputable}):</strong> ανταγωνιστικές
+                  συμβάσεις για τις οποίες δεν υπάρχει αξιοποιήσιμος αριθμός προσφορών.
+                </p>
+                <p>
+                  <strong className="text-foreground">Άγνωστο είδος διαδικασίας ({a.nonCompetitive.unknown}):</strong> δεν
+                  γνωρίζουμε αν η σύμβαση ανήκει στις ανταγωνιστικές διαδικασίες, επομένως δεν συμμετέχει στον Ι1.
+                </p>
+                <p>
+                  Τελικά, από τις {r.coverage.i1.den} ανταγωνιστικές συμβάσεις, οι {r.coverage.i1.num} έχουν
+                  αξιοποιήσιμα στοιχεία προσφορών και αποτελούν τη βάση του ποσοστού που εμφανίζεται παραπάνω.
+                </p>
+                {r.raw.proxy_n > 0 && (
+                  <p>Εναλλακτική τιμή προσφορών υπό όρους: {r.raw.proxy_n} συμβάσεις, με ξεχωριστή επισήμανση στην αναλυτική προβολή.</p>
+                )}
+              </div>
+            </details>
             <div className="mt-3 flex flex-col items-start gap-1">
               {drillBtn("Μία προσφορά", r.groups.i1Num)}
-              {drillBtn("Παρονομαστής Ι1", r.groups.i1Den)}
+              {drillBtn("Συμβάσεις που υπολογίστηκαν", r.groups.i1Den)}
               {drillBtn("Μη υπολογίσιμες", r.groups.i1NonComputable)}
               {drillBtn("Με εναλλακτική τιμή προσφορών", r.groups.proxies, "Η εναλλακτική τιμή προέρχεται από άλλη πηγή του ΚΗΜΔΗΣ και ισχύει υπό όρους· οι αρχικά υποβληθείσες προσφορές εμφανίζονται χωριστά.")}
             </div>
@@ -312,9 +334,14 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
             <p className="mt-1 text-sm">
               Η χρήση μη ανταγωνιστικής διαδικασίας δεν συνεπάγεται από μόνη της παρατυπία ή παρανομία.
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Γνωστό είδος διαδικασίας σε {r.coverage.i2.num} από {r.coverage.i2.den}· άγνωστο σε {a.nonCompetitive.unknown} (δεν μετρώνται).
-            </p>
+            <details className="mt-3 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-medium text-foreground">Ποιες συμβάσεις μετρούν στον Ι2;</summary>
+              <p className="mt-2 text-muted-foreground">
+                Μετρούν οι {r.coverage.i2.num} από τις {r.coverage.i2.den} αρχικές συμβάσεις με γνωστό είδος διαδικασίας.
+                Οι {a.nonCompetitive.unknown} συμβάσεις με άγνωστο είδος διαδικασίας δεν μπαίνουν στον υπολογισμό,
+                επειδή δεν μπορούν να ταξινομηθούν με ασφάλεια ως ανταγωνιστικές ή μη ανταγωνιστικές.
+              </p>
+            </details>
             <div className="mt-3 flex flex-col items-start gap-1">
               {drillBtn("Μη ανταγωνιστικές", r.groups.i2Num)}
               {drillBtn("Άγνωστη διαδικασία", r.groups.i2Unknown)}
@@ -330,9 +357,18 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
             <p className="mt-2 text-sm">
               Ο συχνότερος ανάδοχος{r.contractors[0] ? ` (${r.contractors[0].names[0] ?? "χωρίς όνομα"})` : ""} έλαβε {r.raw.i3_num} από τις {r.raw.i3_den} συμβάσεις της περιόδου.
             </p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Γνωστός ανάδοχος σε {r.coverage.i3.num} από {r.coverage.i3.den} συμβάσεις.
+            <p className="mt-2 text-sm text-muted-foreground">
+              Ο Ι3 δείχνει τη συγκέντρωση του πλήθους συμβάσεων σε έναν ανάδοχο, όχι το μερίδιό του στα συνολικά ποσά.
+              Η συγκέντρωση δεν αποδεικνύει από μόνη της παρατυπία.
             </p>
+            <details className="mt-3 rounded-md border border-border bg-muted/30 px-3 py-2 text-sm">
+              <summary className="cursor-pointer font-medium text-foreground">Ποια είναι η βάση υπολογισμού του Ι3;</summary>
+              <p className="mt-2 text-muted-foreground">
+                Το ποσοστό υπολογίζεται επί όλων των {r.coverage.i3.den} αρχικών συμβάσεων της επιλογής.
+                Αναγνωρίσιμος ανάδοχος υπάρχει σε {r.coverage.i3.num} από αυτές.
+                Οι υπόλοιπες παραμένουν στο συνολικό πλήθος, αλλά δεν αποδίδονται σε συγκεκριμένο ανάδοχο.
+              </p>
+            </details>
           </div>
         )}
       </div>
@@ -448,8 +484,13 @@ function ScoreCard({ r }: { r: V32Result }) {
           </div>
         ))}
       </dl>
-      <p className="mt-3 text-xs text-muted-foreground">
-        Ίσα βάρη μεταξύ των επιλεγμένων δεικτών· αν λείπει έστω ένας, ο βαθμός δεν υπολογίζεται. Δεν αποτελεί πιθανότητα διαφθοράς.
+      <p className="mt-3 text-sm leading-relaxed">
+        <strong>Πώς προκύπτει ο Β:</strong> Είναι ο απλός μέσος όρος των επιλεγμένων υποδεικτών. Κάθε επιλεγμένος
+        υποδείκτης έχει την ίδια βαρύτητα και, αν κάποιος δεν μπορεί να υπολογιστεί, δεν εμφανίζεται συνολικός βαθμός.
+      </p>
+      <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+        Οι υποδείκτες εξετάζουν διαφορετικά χαρακτηριστικά και μπορεί να βασίζονται σε διαφορετικά σύνολα συμβάσεων.
+        Ο Β βοηθά στη συνοπτική ανάγνωση των αποτελεσμάτων· δεν είναι πιθανότητα διαφθοράς ή απόδειξη παρατυπίας.
       </p>
     </section>
   );
