@@ -51,6 +51,23 @@ function plainReason(reason: string): string {
   return t.replace(/\s+/g, " ").replace(/^[\s,·]+|[\s,·]+$/g, "");
 }
 
+function withAdamLinks(text: string) {
+  return text.split(/(\d{2}(?:SYMV|AWRD)\d{9})(?!\d)/g).map((part, index) =>
+    index % 2 === 0 ? part : (
+      <a
+        key={index}
+        className="link-btn"
+        href={`https://cerpp.eprocurement.gov.gr/upgkimdis/unprotected/home.xhtml?referenceNumber=${part}`}
+        target="_blank"
+        rel="noopener noreferrer"
+        title="Άνοιγμα στο ΚΗΜΔΗΣ σε νέα καρτέλα"
+      >
+        {part}
+      </a>
+    ),
+  );
+}
+
 type Drill = { title: string; rows: V32Contract[]; note?: string | undefined };
 
 export function V32Preview({ source }: { source: V32Source | null }) {
@@ -245,6 +262,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
       </section>
     );
   }
+  const leaders = r.contractors.filter((c) => c.count === r.raw.i3_num).length;
+  const followUps = r.linkedActs.filter((c) => c.kind === "followup_linked" || c.kind === "followup_title").length;
+  const unresolved = r.linkedActs.filter((c) => c.kind === "unresolved").length;
+  const actsLabel = "Μεταγενέστερες και αδιευκρίνιστες πράξεις";
+  const actsBreakdown = `${followUps} μεταγενέστερες · ${unresolved} αδιευκρίνιστες`;
   const drillBtn = (title: string, rows: V32Contract[], note?: string) => (
     <button className="link-btn" onClick={() => onDrill({ title, rows, note })} disabled={rows.length === 0}>
       {title} ({rows.length})
@@ -355,7 +377,11 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
               {r.raw.i3_num}/{r.raw.i3_den} <span className="text-lg text-muted-foreground">({pct(r.raw.i3_num, r.raw.i3_den)})</span>
             </p>
             <p className="mt-2 text-sm">
-              Ο συχνότερος ανάδοχος{r.contractors[0] ? ` (${r.contractors[0].names[0] ?? "χωρίς όνομα"})` : ""} έλαβε {r.raw.i3_num} από τις {r.raw.i3_den} συμβάσεις της περιόδου.
+              {leaders > 1 ? (
+                <>Στην πρώτη θέση ισοβαθμούν {leaders} ανάδοχοι με {r.raw.i3_num} από τις {r.raw.i3_den} συμβάσεις της περιόδου ο καθένας.</>
+              ) : (
+                <>Ο συχνότερος ανάδοχος{r.contractors[0] ? ` (${r.contractors[0].names[0] ?? "χωρίς όνομα"})` : ""} έλαβε {r.raw.i3_num} από τις {r.raw.i3_den} συμβάσεις της περιόδου.</>
+              )}
             </p>
             <p className="mt-2 text-sm text-muted-foreground">
               Ο Ι3 δείχνει τη συγκέντρωση του πλήθους συμβάσεων σε έναν ανάδοχο, όχι το μερίδιό του στα συνολικά ποσά.
@@ -378,7 +404,7 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
         <dl className="mt-3 grid gap-4 sm:grid-cols-3 text-sm">
           <Stat label="Αρχική συμβατική αξία" value={eur(r.amounts.contractValue)} sub={`Κάλυψη ${r.amounts.contractValueKnown}/${a.totalContracts}· άγνωστες: ${r.amounts.contractValueMissing}`} />
           <Stat label="Κατανεμητέα αξία αναδόχων" value={eur(r.amounts.allocatable)} sub={`Κάλυψη ${r.amounts.allocatableKnownRows}/${r.amounts.contractorRows} γραμμές αναδόχων· κενή = άγνωστη`} />
-          <Stat label="Σχετικές μεταγενέστερες πράξεις" value={`${r.amounts.followUpCount} πράξεις`} sub="Οι αξίες τους δεν προστίθενται ως επιπλέον δαπάνη" />
+          <Stat label={actsLabel} value={actsBreakdown} sub="Οι αξίες τους δεν προστίθενται ως επιπλέον δαπάνη" />
         </dl>
         <p className="mt-3 text-xs text-muted-foreground">
           Τα αθροίσματα δεν αποτελούν πραγματική δαπάνη και η διαφορά τους δεν ερμηνεύεται ως αύξηση.
@@ -392,7 +418,7 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
         <div className="mt-3 flex flex-col items-start gap-1">
           {drillBtn("Όλες οι συμβάσεις του πληθυσμού", r.groups.all)}
           {drillBtn("Εκκρεμείς χειροκίνητες επισκοπήσεις", r.groups.pending, "Διατηρούνται υπό επιφύλαξη: ακυρώσεις και πολυτμηματικές με εκκρεμή απόφαση.")}
-          {drillBtn("Μεταγενέστερες πράξεις της περιόδου", r.linkedActs, "Πράξεις που δεν μετρώνται ως αρχικές αναθέσεις.")}
+          {drillBtn(`${actsLabel} της περιόδου`, r.linkedActs, `${actsBreakdown}. Οι πράξεις αυτές δεν μετρώνται ως αρχικές αναθέσεις.`)}
         </div>
         <p className="mt-4 text-sm">
           Πέρα από τις μεταγενέστερες πράξεις που είχαν ήδη αναγνωριστεί από τα δεδομένα του ΚΗΜΔΗΣ, ο στοχευμένος
@@ -415,9 +441,9 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
               <tbody>
                 {r.exclusions.map(({ c }) => (
                   <tr key={c.adam}>
-                    <td className="whitespace-nowrap tabular-nums">{c.adam}</td>
+                    <td className="whitespace-nowrap tabular-nums">{withAdamLinks(c.adam)}</td>
                     <td className="text-xs">{CATEGORY[c.category] ?? "Υπό επισκόπηση"}</td>
-                    <td className="text-xs">{plainReason(c.reason) || "Προτείνεται εξαίρεση από τις αρχικές αναθέσεις."}</td>
+                    <td className="text-xs">{withAdamLinks(plainReason(c.reason) || "Προτείνεται εξαίρεση από τις αρχικές αναθέσεις.")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -525,7 +551,7 @@ function ContractorTable({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => 
             {r.contractors.slice(page * size, page * size + size).map((c) => (
               <tr key={c.key}>
                 <td>{c.names[0] || "Χωρίς όνομα"}</td>
-                <td className="tabular-nums">{c.vats.join(", ") || "—"}</td>
+                <td className="tabular-nums">{[...new Set(c.vats.map((vat) => vat.trim()).filter(Boolean))].join(", ") || "—"}</td>
                 <td className="text-right tabular-nums">{c.count}</td>
                 <td className="text-right tabular-nums">{pct(c.count, r.analysis.totalContracts)}</td>
                                 <td className="text-right tabular-nums">{eur(c.allocatable)}</td>
@@ -609,8 +635,8 @@ function DrillModal({ title, rows, note, onClose }: Drill & { onClose: () => voi
               {rows.slice(page * size, page * size + size).map((c) => (
                 <Fragment key={c.adam}>
                   <tr>
-                    <td className="whitespace-nowrap tabular-nums">{c.adam}</td>
-                    <td className="min-w-56">{c.title || "—"}</td>
+                    <td className="whitespace-nowrap tabular-nums">{withAdamLinks(c.adam)}</td>
+                    <td className="min-w-56">{withAdamLinks(c.title || "—")}</td>
                     <td className="whitespace-nowrap">
                       {isoDate(c.displayDate)}
                     </td>
@@ -654,7 +680,7 @@ const KIND: Record<string, string> = {
   original_metadata: "Αρχική σύμβαση",
   followup_linked: "Μεταγενέστερη πράξη με τεκμηριωμένη σύνδεση",
   followup_title: "Πιθανή μεταγενέστερη πράξη (υπό επισκόπηση)",
-  unresolved: "Είδος άγνωστο",
+  unresolved: "Αδιευκρίνιστη πράξη",
 };
 
 function Details({ c }: { c: V32Contract }) {
@@ -670,7 +696,7 @@ function Details({ c }: { c: V32Contract }) {
         <p>
           <strong>Χειροκίνητος έλεγχος:</strong> {DECISION[c.decision] ?? "Υπό επισκόπηση"}
           {c.category && <> · {CATEGORY[c.category] ?? "Υπό επισκόπηση"}</>}
-          {plainReason(c.reason) && <> · Αιτιολογία: {plainReason(c.reason)}</>}
+          {plainReason(c.reason) && <> · Αιτιολογία: {withAdamLinks(plainReason(c.reason))}</>}
         </p>
       )}
       <p><strong>Είδος πράξης:</strong> {KIND[c.kind] ?? "Άγνωστο"}</p>
