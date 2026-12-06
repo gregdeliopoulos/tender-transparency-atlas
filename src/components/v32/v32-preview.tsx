@@ -266,7 +266,7 @@ function Results({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) 
   const followUps = r.linkedActs.filter((c) => c.kind === "followup_linked" || c.kind === "followup_title").length;
   const unresolved = r.linkedActs.filter((c) => c.kind === "unresolved").length;
   const actsLabel = "Μεταγενέστερες και αδιευκρίνιστες πράξεις";
-  const actsBreakdown = `${followUps} μεταγενέστερες · ${unresolved} αδιευκρίνιστες`;
+  const actsBreakdown = `${followUps} ${followUps === 1 ? "μεταγενέστερη" : "μεταγενέστερες"} · ${unresolved} ${unresolved === 1 ? "αδιευκρίνιστη" : "αδιευκρίνιστες"}`;
   const drillBtn = (title: string, rows: V32Contract[], note?: string) => (
     <button className="link-btn" onClick={() => onDrill({ title, rows, note })} disabled={rows.length === 0}>
       {title} ({rows.length})
