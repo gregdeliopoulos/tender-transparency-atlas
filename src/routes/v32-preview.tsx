@@ -4,7 +4,7 @@ import { V32Preview } from "@/components/v32/v32-preview";
 import { createLiveV32Source } from "@/lib/v32-api";
 import { getV32PublishableKey } from "@/lib/v32-config";
 
-const TITLE = "Δοκιμαστική έκδοση v3.2 — Διαφάνεια Δημοσίων Συμβάσεων";
+const TITLE = "Διαφάνεια Δημοσίων Συμβάσεων";
 const DESC = "Πειραματικό αποτέλεσμα υπό όρους: δείκτες ΚΗΜΔΗΣ v3.2 για δήμους Κεντρικής Μακεδονίας.";
 
 export const Route = createFileRoute("/v32-preview")({

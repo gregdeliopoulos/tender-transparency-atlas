@@ -227,9 +227,9 @@ function Shell({ children }: { children: React.ReactNode }) {
       <header className="border-b border-border bg-card">
         <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6">
           <p className="text-xs uppercase tracking-[0.2em] text-muted-foreground">
-            Ερευνητικό πρωτότυπο · Δοκιμαστική έκδοση v3.2
+            Ερευνητικό πρωτότυπο
           </p>
-          <h1 className="mt-2 font-serif text-3xl text-foreground sm:text-4xl">Διαφάνεια Δημοσίων Συμβάσεων — Δοκιμαστική έκδοση v3.2</h1>
+          <h1 className="mt-2 font-serif text-3xl text-foreground sm:text-4xl">Διαφάνεια Δημοσίων Συμβάσεων</h1>
           <p className="mt-3 inline-block rounded-md border border-primary/40 bg-accent px-3 py-1.5 text-sm font-medium text-foreground">
             {CONDITIONAL_LABEL}
           </p>
