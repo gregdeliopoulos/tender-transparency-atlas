@@ -178,18 +178,20 @@ describe("v3.2 screen with simulated API responses", () => {
     const src = createLiveV32Source(KEY, createMockFetch().fetch);
     render(<V32Preview source={src} />);
     await screen.findByRole("option", { name: THESS });
-    fireEvent.change(screen.getByLabelText("Σενάριο"), { target: { value: "corrected_eligible_proxy" } });
     fireEvent.click(screen.getByRole("button", { name: "3 μήνες" }));
     fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
+    const expected = buildV32Result(data, metrics, snap({ scenario: "corrected_no_proxy", period: 3 }));
+    expect(expected.reference.ok).toBe(true);
+    const i1Text = `${expected.analysis.singleBid.num}/${expected.analysis.singleBid.den}`;
     const i1 = await screen.findByTestId("i1", {}, { timeout: 30_000 });
-    expect(i1).toHaveTextContent("1/6");
+    expect(i1).toHaveTextContent(i1Text);
     expect(screen.getByTestId("i2")).toHaveTextContent("28/45");
     expect(screen.getByTestId("i3")).toHaveTextContent("3/46");
-    expect(screen.getByTestId("aggregate-score")).toHaveAttribute("data-exact", "28.470209339774556");
+    expect(screen.getByTestId("aggregate-score")).toHaveAttribute("data-exact", String(expected.score.value));
     // change controls without submitting: shown result stays the snapshot
     fireEvent.click(screen.getByRole("button", { name: "12 μήνες" }));
     fireEvent.click(screen.getByLabelText("Ι1 · Μία μόνο προσφορά"));
-    expect(screen.getByTestId("i1")).toHaveTextContent("1/6");
+    expect(screen.getByTestId("i1")).toHaveTextContent(i1Text);
     expect(within(screen.getByTestId("snapshot")).getByText(/3 μήνες/)).toBeInTheDocument();
   }, 60_000);
 
@@ -204,7 +206,6 @@ describe("v3.2 screen with simulated API responses", () => {
     const next = controllableSource();
     const { rerender } = render(<V32Preview source={old.src} />);
     await screen.findByRole("option", { name: THESS });
-    fireEvent.change(screen.getByLabelText("Σενάριο"), { target: { value: "corrected_eligible_proxy" } });
     fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
     await waitFor(() => expect(old.pending).toHaveLength(1));
     expect(screen.getByRole("button", { name: /Εκτέλεση/ })).toBeDisabled();
@@ -214,19 +215,21 @@ describe("v3.2 screen with simulated API responses", () => {
     fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
     await waitFor(() => expect(next.pending).toHaveLength(1));
     await act(async () => next.pending[0]!.resolve(data));
-    expect(await screen.findByTestId("i1")).toHaveTextContent("1/6");
+    const expected = buildV32Result(data, metrics, snap({ scenario: "corrected_no_proxy", period: 3 }));
+    expect(expected.reference.ok).toBe(true);
+    const i1Text = `${expected.analysis.singleBid.num}/${expected.analysis.singleBid.den}`;
+    expect(await screen.findByTestId("i1")).toHaveTextContent(i1Text);
     await act(async () => old.pending[0]!.resolve(data));
-    expect(screen.getByTestId("i1")).toHaveTextContent("1/6");
+    expect(screen.getByTestId("i1")).toHaveTextContent(i1Text);
     expect(screen.getByTestId("snapshot")).toHaveTextContent("3 μήνες");
   }, 60_000);
 
   it("paginates the contractor table", async () => {
-    const r = buildV32Result(data, metrics, snap({ period: 12 }));
+    const r = buildV32Result(data, metrics, snap({ period: 12, scenario: "corrected_no_proxy" }));
     expect(r.contractors.length).toBeGreaterThan(15);
     const { src, pending } = controllableSource();
     render(<V32Preview source={src} />);
     await screen.findByRole("option", { name: THESS });
-    fireEvent.change(screen.getByLabelText("Σενάριο"), { target: { value: "corrected_eligible_proxy" } });
     fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
     await waitFor(() => expect(pending).toHaveLength(1));
     await act(async () => pending[0]!.resolve(data));
@@ -235,7 +238,7 @@ describe("v3.2 screen with simulated API responses", () => {
     expect(pager).toHaveTextContent(`1 / ${pages}`);
     fireEvent.click(screen.getAllByRole("button", { name: "Επόμενη ›" })[0]!);
     expect(screen.getByLabelText("Σελίδα αναδόχων")).toHaveTextContent(`2 / ${pages}`);
-    expect(screen.getByText(r.contractors[15]!.names[0] || "Χωρίς όνομα")).toBeInTheDocument();
+    expect(within(screen.getByRole("region", {name:"Ανάδοχοι"})).getAllByText(r.contractors[15]!.names[0] || "Χωρίς όνομα").length).toBeGreaterThan(0);
   }, 60_000);
 
   it("keeps exclusions behind a toggle and shows no internal provenance or diagnostic lines", async () => {
@@ -257,24 +260,24 @@ describe("v3.2 screen with simulated API responses", () => {
     expect(screen.getAllByText("Εκτελεστική σύμβαση").length).toBeGreaterThan(0);
     expect(screen.getByText(/Παράταση 1ης επιμέρους Νέας Παραλίας/)).toBeInTheDocument();
     expect(screen.queryByText(/απόσπασμα χρήστη/)).not.toBeInTheDocument();
-    // temporal view under advanced options, historical stays the default
-    const viewSelect = screen.getByLabelText("Χρονική όψη");
-    expect(viewSelect).toHaveValue("historical_2026_03_31");
-    expect(viewSelect.closest("details")).not.toBeNull();
+    // The production UI fixes the historical view and does not expose scenario switches.
+    expect(screen.queryByLabelText("Χρονική όψη")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Σενάριο")).not.toBeInTheDocument();
+    expect(screen.getByText(/Ημερομηνία αναφοράς: 31\/03\/2026/)).toBeInTheDocument();
   }, 60_000);
 
-  it("drill-down for proxies shows raw and effective bids separately", async () => {
+  it("production drill-down shows submitted bids without proxy substitution", async () => {
     const { src, pending } = controllableSource();
     render(<V32Preview source={src} />);
     await screen.findByRole("option", { name: THESS });
-    fireEvent.change(screen.getByLabelText("Σενάριο"), { target: { value: "corrected_eligible_proxy" } });
     fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
     await waitFor(() => expect(pending).toHaveLength(1));
     await act(async () => pending[0]!.resolve(data));
-    fireEvent.click(await screen.findByRole("button", { name: /^Με εναλλακτική τιμή προσφορών \(/ }));
+    expect(await screen.findByRole("button", { name: /^Με εναλλακτική τιμή προσφορών \(/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: /^Συμβάσεις που υπολογίστηκαν \(/ }));
     const dlg = await screen.findByRole("dialog");
     expect(dlg).toHaveTextContent("Υποβληθείσες");
-    expect(dlg).toHaveTextContent("Εναλλακτική τιμή");
+    expect(dlg).not.toHaveTextContent("Εναλλακτική τιμή");
   }, 60_000);
 });
 
@@ -282,3 +285,53 @@ it("fingerprint constants match the fixture", () => {
   expect(data.records).toHaveLength(V32_FINGERPRINT.records);
   expect(metrics).toHaveLength(V32_FINGERPRINT.metrics);
 });
+
+it("all 38 municipalities and all production periods and indicator selections match the audited fixture", () => {
+  const municipalities = [...new Set(metrics.map(m => String(m["municipality"])))];
+  expect(municipalities).toHaveLength(38);
+  let checked = 0;
+  for (const municipality of municipalities) {
+    for (const period of [3, 6, 12] as const) {
+      for (const selection of SELECTIONS) {
+        const r = buildV32Result(data, metrics, snap({ municipality, period, selection, scenario: "corrected_no_proxy" }));
+        expect(r.reference.ok, `${municipality}/${period}: ${r.reference.mismatches.join(",")}`).toBe(true);
+        checked++;
+        if (selection === SELECTIONS[0]) {
+          for (const c of r.contractors) {
+            const d = r.contractorDetails.byKey.get(c.key)!;
+            expect(d.count).toBe(c.count);
+            expect(d.groups.reduce((n, g) => n + g.count, 0)).toBe(c.count);
+            expect(d.groups.reduce((n, g) => n + g.known, 0)).toBe(d.known);
+            expect(d.groups.reduce((n, g) => n + (g.value ?? 0), 0)).toBeCloseTo(d.total ?? 0, 2);
+          }
+          if (r.contractorDetails.totalKnown !== null && r.contractorDetails.totalKnown > 0) {
+            expect([...r.contractorDetails.byKey.values()].reduce((n, d) => n + (d.share ?? 0), 0)).toBeCloseTo(100, 8);
+          }
+        }
+      }
+    }
+  }
+  expect(checked).toBe(798);
+}, 60_000);
+
+it("sorts contractor rows before pagination and opens the CPV analysis in the production interface", async () => {
+  const { src, pending } = controllableSource();
+  render(<V32Preview source={src} />);
+  await screen.findByRole("option", { name: THESS });
+  fireEvent.click(screen.getByRole("button", { name: "Εκτέλεση" }));
+  await waitFor(() => expect(pending).toHaveLength(1));
+  await act(async () => pending[0]!.resolve(data));
+  const region = screen.getByRole("region", { name: "Ανάδοχοι" });
+  const result = buildV32Result(data, metrics, snap({ period: 12, scenario: "corrected_no_proxy" }));
+  const first = [...result.contractors].sort((a,b) => (result.contractorDetails.byKey.get(b.key)?.total ?? -Infinity) - (result.contractorDetails.byKey.get(a.key)?.total ?? -Infinity))[0]!;
+  fireEvent.change(within(region).getByLabelText("Ταξινόμηση αναδόχων"), { target: { value: "total" } });
+  const row = within(region).getAllByRole("row")[1]!;
+  expect(row).toHaveTextContent(first.names[0] || "Χωρίς όνομα");
+  expect(within(region).getByLabelText("Σελίδα αναδόχων")).toHaveTextContent("1 /");
+  fireEvent.click(within(row).getByRole("button", { name: "Ανάλυση ανά CPV" }));
+  const cpv = within(region).getByRole("region", { name: "Ανάλυση ανά CPV" });
+  expect(cpv).toHaveTextContent("Γνωστή κατανεμητέα αξία");
+  expect(within(cpv).getAllByRole("row")).toHaveLength(result.contractorDetails.byKey.get(first.key)!.groups.length + 2);
+  fireEvent.click(within(cpv).getByRole("button", { name: "Κλείσιμο ανάλυσης" }));
+  expect(within(region).queryByRole("region", { name: "Ανάλυση ανά CPV" })).not.toBeInTheDocument();
+}, 60_000);
