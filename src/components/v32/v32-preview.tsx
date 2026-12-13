@@ -1,3 +1,4 @@
+import { sortContractors, type ContractorSort } from "@/lib/v32-contractor-details";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { hasSelectedIndicator, type IndicatorSelection } from "@/lib/indicator-score-v32";
@@ -524,17 +525,56 @@ function ScoreCard({ r }: { r: V32Result }) {
 
 function ContractorTable({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => void }) {
   const [page, setPage] = useState(0);
+  const [sort, setSort] = useState<ContractorSort>("default");
+  const [direction, setDirection] = useState<"asc" | "desc">("desc");
+  const [selected, setSelected] = useState<string | null>(null);
   const size = 15;
-  const pages = Math.max(1, Math.ceil(r.contractors.length / size));
+  const details = r.contractorDetails;
+  const sorted = sortContractors(r.contractors, details.byKey, sort, direction);
+  const pages = Math.max(1, Math.ceil(sorted.length / size));
   const byAdam = new Map(r.contracts.map((c) => [c.adam, c]));
+  const selectedContractor = r.contractors.find((c) => c.key === selected);
+  const selectedDetail = selected ? details.byKey.get(selected) : undefined;
+  const changePage = (n: number) => { setPage(n); setSelected(null); };
+  const displayAmount = (value: number | null | undefined) => value == null ? "Μη διαθέσιμο" : eur(value);
   return (
     <section className="panel" aria-label="Ανάδοχοι">
       <h2 className="section-title">Όλοι οι ανάδοχοι ({r.contractors.length})</h2>
       <p className="mt-1 text-xs text-muted-foreground">
-        Διακριτά ΑΔΑΜ ανά κλειδί αναδόχου στον ίδιο αρχικό πληθυσμό. Τα μερίδια μπορεί να αθροίζουν πάνω από 100% λόγω
+        Διακριτά ΑΔΑΜ ανά κλειδί αναδόχου στον ίδιο αρχικό πληθυσμό. Τα μερίδια πλήθους μπορεί να αθροίζουν πάνω από 100% λόγω
         πολλαπλών αναδόχων ανά σύμβαση.
         {r.blankKeyRows > 0 && ` Γραμμές χωρίς κλειδί: ${r.blankKeyRows}.`}
       </p>
+      <p className="mt-2 text-sm leading-relaxed">
+        Οι πρόσθετες μετρήσεις βοηθούν στην επιλογή συμβάσεων για περαιτέρω έλεγχο με βάση το πλήθος, την αξία και το αντικείμενό τους.
+        Δεν αποτελούν δείκτη κινδύνου αναδόχου ούτε τεκμήριο παρατυπίας.
+      </p>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Γνωστή κατανεμητέα αξία στους αναγνωρισμένους αναδόχους: {displayAmount(details.totalKnown)} · κάλυψη {details.knownPairs}/{details.totalPairs} διακριτών ζευγών αναδόχου–ΑΔΑΜ.
+        Η μέση αξία αφορά μόνο συμβάσεις με γνωστή κατανεμητέα αξία. Το μερίδιο αξίας χρησιμοποιεί το παραπάνω σύνολο γνωστών αξιών (χωρίς ΦΠΑ), όχι πραγματική δαπάνη.
+        Επαναλαμβανόμενες ίδιες τιμές ανά ζεύγος υπολογίζονται μία φορά· ασύμβατες τιμές παραμένουν άγνωστες.
+      </p>
+      <div className="mt-3 flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-sm">
+          Ταξινόμηση αναδόχων
+          <select className="rounded border border-border bg-background px-2 py-1" value={sort}
+            onChange={(e) => { setSort(e.target.value as ContractorSort); changePage(0); }}>
+            <option value="default">Αρχική σειρά</option>
+            <option value="count">Πλήθος / ποσοστό συμβάσεων</option>
+            <option value="total">Συνολική γνωστή κατανεμητέα αξία</option>
+            <option value="average">Μέση κατανεμητέα αξία</option>
+            <option value="share">Μερίδιο κατανεμητέας αξίας</option>
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-sm">
+          Σειρά
+          <select className="rounded border border-border bg-background px-2 py-1" value={direction} disabled={sort === "default"}
+            onChange={(e) => { setDirection(e.target.value as "asc" | "desc"); changePage(0); }}>
+            <option value="desc">Φθίνουσα</option>
+            <option value="asc">Αύξουσα</option>
+          </select>
+        </label>
+      </div>
       <div className="mt-3 overflow-x-auto">
         <table className="data-table">
           <thead>
@@ -543,34 +583,89 @@ function ContractorTable({ r, onDrill }: { r: V32Result; onDrill: (d: Drill) => 
               <th>ΑΦΜ</th>
               <th className="text-right">Συμβάσεις</th>
               <th className="text-right">% επί N</th>
-                            <th className="text-right">Κατανεμητέα αξία</th>
+              <th className="text-right">Κατανεμητέα αξία</th>
+              <th className="text-right">Μέση κατανεμητέα αξία</th>
+              <th className="text-right">Μερίδιο αξίας</th>
+              <th>Κάλυψη αξίας</th>
               <th />
             </tr>
           </thead>
           <tbody>
-            {r.contractors.slice(page * size, page * size + size).map((c) => (
-              <tr key={c.key}>
-                <td>{c.names[0] || "Χωρίς όνομα"}</td>
-                <td className="tabular-nums">{[...new Set(c.vats.map((vat) => vat.trim()).filter(Boolean))].join(", ") || "—"}</td>
-                <td className="text-right tabular-nums">{c.count}</td>
-                <td className="text-right tabular-nums">{pct(c.count, r.analysis.totalContracts)}</td>
-                                <td className="text-right tabular-nums">{eur(c.allocatable)}</td>
-                <td>
-                  <button
-                    className="link-btn"
-                    onClick={() =>
-                      onDrill({ title: `Συμβάσεις: ${c.names[0] ?? c.key}`, rows: c.contracts.map((a) => byAdam.get(a)).filter((x): x is V32Contract => !!x) })
-                    }
-                  >
-                    Συμβάσεις
-                  </button>
-                </td>
-              </tr>
-            ))}
+            {sorted.slice(page * size, page * size + size).map((c) => {
+              const d = details.byKey.get(c.key);
+              return (
+                <tr key={c.key}>
+                  <td>{c.names[0] || "Χωρίς όνομα"}</td>
+                  <td className="tabular-nums">{[...new Set(c.vats.map((vat) => vat.trim()).filter(Boolean))].join(", ") || "—"}</td>
+                  <td className="text-right tabular-nums">{c.count}</td>
+                  <td className="text-right tabular-nums">{pct(c.count, r.analysis.totalContracts)}</td>
+                  <td className="text-right tabular-nums">{displayAmount(d?.total)}</td>
+                  <td className="text-right tabular-nums">{displayAmount(d?.average)}</td>
+                  <td className="text-right tabular-nums">{d?.share == null ? "Μη διαθέσιμο" : `${fmt(d.share, 2)}%`}</td>
+                  <td className="tabular-nums">
+                    {d ? `${d.known}/${d.count}` : "—"}
+                    {d && d.known < d.count && <span className="block text-xs text-muted-foreground">Μερική ή ελλιπής κάλυψη</span>}
+                  </td>
+                  <td>
+                    <div className="flex flex-col items-start gap-1">
+                      <button className="link-btn" onClick={() =>
+                        onDrill({ title: `Συμβάσεις: ${c.names[0] ?? c.key}`, rows: c.contracts.map((a) => byAdam.get(a)).filter((x): x is V32Contract => !!x) })}>
+                        Συμβάσεις
+                      </button>
+                      <button className="link-btn" aria-expanded={selected === c.key}
+                        onClick={() => setSelected(selected === c.key ? null : c.key)}>
+                        Ανάλυση ανά CPV
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
-      <Pager page={page} pages={pages} setPage={setPage} total={r.contractors.length} label="Σελίδα αναδόχων" />
+      <Pager page={page} pages={pages} setPage={changePage} total={sorted.length} label="Σελίδα αναδόχων" />
+      {selectedDetail && selectedContractor && (
+        <section className="mt-4 rounded-md border border-border p-3" aria-label="Ανάλυση ανά CPV">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-medium">Ανάλυση ανά CPV: {selectedContractor.names[0] ?? selectedContractor.key}</h3>
+            <button className="link-btn" onClick={() => setSelected(null)}>Κλείσιμο ανάλυσης</button>
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground">
+            Ευρείες κατηγορίες (δύο πρώτα ψηφία CPV). Οι περιγραφές είναι συνοπτικές.
+            Κάθε σύμβαση μετρά μία φορά. Συμβάσεις με διαφορετικές κατηγορίες εμφανίζονται χωριστά χωρίς επιμερισμό της αξίας τους.
+            Οι αξίες είναι οι γνωστές κατανεμητέες αξίες του συγκεκριμένου αναδόχου, χωρίς ΦΠΑ.
+            {" "}<a className="link-btn" href="https://eur-lex.europa.eu/legal-content/EL/TXT/?uri=CELEX:32008R0213" target="_blank" rel="noopener noreferrer">Κοινό λεξιλόγιο CPV</a>.
+          </p>
+          <div className="mt-2 overflow-x-auto">
+            <table className="data-table">
+              <thead><tr>
+                <th>Κατηγορία CPV</th><th>Περιγραφή</th>
+                <th className="text-right">Συμβάσεις</th><th className="text-right">% συμβάσεων αναδόχου</th>
+                <th className="text-right">Γνωστή κατανεμητέα αξία</th><th>Κάλυψη αξίας</th>
+              </tr></thead>
+              <tbody>
+                {selectedDetail.groups.map((g) => (
+                  <tr key={g.key}>
+                    <td>{/^\d{2}$/.test(g.key) ? g.key : "—"}</td>
+                    <td>{g.label}</td><td className="text-right">{g.count}</td>
+                    <td className="text-right">{pct(g.count, selectedDetail.count)}</td>
+                    <td className="text-right">{displayAmount(g.value)}</td><td>{g.known}/{g.count}</td>
+                  </tr>
+                ))}
+              </tbody>
+              <tfoot><tr>
+                <td colSpan={2}>Σύνολο</td><td className="text-right">{selectedDetail.count}</td>
+                <td className="text-right">{pct(selectedDetail.count, selectedDetail.count)}</td>
+                <td className="text-right">{displayAmount(selectedDetail.total)}</td><td>{selectedDetail.known}/{selectedDetail.count}</td>
+              </tr></tfoot>
+            </table>
+          </div>
+          {selectedDetail.ambiguous > 0 && <p className="mt-2 text-xs text-muted-foreground">
+            Ασυμφωνία επαναλαμβανόμενων τιμών σε {selectedDetail.ambiguous} συμβάσεις· η αξία τους δεν προσμετρήθηκε.
+          </p>}
+        </section>
+      )}
     </section>
   );
 }
