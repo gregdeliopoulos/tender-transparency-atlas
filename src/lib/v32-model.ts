@@ -1,3 +1,4 @@
+import { buildContractorDetails } from "./v32-contractor-details";
 import { analyzeV32, type Period, type Row, type Scenario, type View } from "./procurement-v32";
 import { computeIndicatorScore, type IndicatorSelection } from "./indicator-score-v32";
 import { metricKey, type MetricRow, type V32Dataset } from "./v32-api";
@@ -239,6 +240,7 @@ export function buildV32Result(data: V32Dataset, metrics: MetricRow[], snap: V32
     score,
     contracts,
     contractors,
+    contractorDetails: buildContractorDetails(contracts, contractors, data.contractors),
     blankKeyRows,
     groups: groupsOut,
     exclusions,
