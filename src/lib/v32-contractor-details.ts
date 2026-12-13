@@ -62,7 +62,8 @@ export function cpvGroupKey(codes: string): string {
   const keys = new Set<string>();
   for (const token of (codes || "").split(/[|;,\n]/)) {
     const m = /^(\d{2})\d{6}(?:-\d)?$/.exec(token.trim());
-    if (m && Object.hasOwn(DIVISIONS, m[1])) keys.add(m[1]);
+    const division = m?.[1];
+    if (division && Object.hasOwn(DIVISIONS, division)) keys.add(division);
   }
   return keys.size > 1 ? "multiple" : keys.values().next().value ?? "unknown";
 }
@@ -82,7 +83,7 @@ function parseAmount(value: string): number | null {
  * conflicting values or mixed known/unknown repeated rows remain unresolved, never invented. */
 function resolveAllocation(values: readonly (number | null)[]): { value: number | null; ambiguous: boolean } {
   if (values.length === 0 || values.every((v) => v === null)) return { value: null, ambiguous: false };
-  const first = values[0];
+  const first = values[0] ?? null;
   return first !== null && values.every((v) => v === first)
     ? { value: first, ambiguous: false }
     : { value: null, ambiguous: true };
