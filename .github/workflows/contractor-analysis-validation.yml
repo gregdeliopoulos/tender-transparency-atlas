@@ -1,0 +1,25 @@
+name: Contractor analysis validation
+on:
+  push:
+    branches: ["thesis/contractor-analysis"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+      - run: bun install --frozen-lockfile
+      - name: Contractor unit tests
+        run: bunx vitest run src/lib/v32-contractor-details.test.ts
+      - name: Full production build (no deployment)
+        if: always()
+        run: bun run build
+      - name: Full existing test suite
+        if: always()
+        run: bun run test
